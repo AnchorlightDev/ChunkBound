@@ -105,6 +105,7 @@ public final class ChallengeListener implements Listener {
             return;
         }
         plugin.challenges().progressTimed(TimedType.MOB_KILLS, killer, 1);
+        plugin.villages().onMobKilled(killer, event.getEntityType());
 
         if (plugin.worldEvents() != null && plugin.worldEvents().bloodMoonActive()) {
             plugin.challenges().contribute(goalIdOf(GoalType.MOB_KILLS_BLOOD_MOON),

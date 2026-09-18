@@ -182,6 +182,10 @@ that opinion to every consumer. Likewise `Gear` — its tier weights are a balan
 - **Structures are reported, not pasted.** RuinRun pastes structures into each new ring because a
   superflat map has nothing in it. On a normal world that would put a village inside a village.
 - **The superflat check is gone.** Not even a warning — a normal world is the expectation here.
+- **Villages are adopted, not built.** Same reasoning as structures: RuinRun constructs villages
+  because superflat has none. Here the plugin finds the real ones inside the border, names them and
+  gives them a questgiver. Discovery runs when a tier opens, so villages are a concrete reward for
+  expanding rather than scenery.
 
 ---
 

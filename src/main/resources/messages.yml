@@ -53,6 +53,24 @@ event:
   reflection_killed: "<gray>You put it down. <green>+<points> <dark_gray>(<balance>)"
   reflection_beat_you: "<dark_red>It was better than you."
 
+# ---------------------------------------------------------------------
+# VILLAGES
+#
+# A village is ADOPTED, not built - these are the real ones the world
+# generated, given a name and somebody to talk to.
+# ---------------------------------------------------------------------
+village:
+  discovered: "<green>The ring has opened onto <white><village></white>. <gray>(<x>, <z>)"
+  questgiver_name: "<yellow><person></yellow> <dark_gray>of <gray><village>"
+  no_quests: "<gray><person> has nothing left to ask of you."
+  not_live: "<gray>The event is not running."
+  quest_fetch: "<gray><person> wants <white><amount>x <item></white>. <dark_gray>(<points> points)"
+  quest_kill: "<gray><person> wants <white><amount></white> <white><mob></white> dealt with. <dark_gray>(<progress> so far, <points> points)"
+  quest_delivery: "<gray><person> hands you a parcel for <white><destination></white>. <dark_gray>(<points> points)"
+  quest_delivery_reminder: "<gray>That parcel is for <white><destination></white>, not here."
+  quest_complete: "<green><person> is satisfied. <white>+<points></white> points. <dark_gray>(<balance>)"
+  quest_shard: "<light_purple><player></light_purple> <gray>was given a Border Shard in <white><village></white>."
+
 dimension:
   nether_reached: "<light_purple>The Nether is open. <gray>Its materials now count toward the tiers that follow."
 

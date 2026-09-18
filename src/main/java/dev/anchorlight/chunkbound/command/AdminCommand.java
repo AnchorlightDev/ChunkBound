@@ -53,6 +53,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         router.register(new Boss());
         router.register(new Event());
         router.register(new Points());
+        router.register(new Villages());
         router.register(new Reload());
         router.register(new Reset());
     }
@@ -638,6 +639,79 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    // ---------------------------------------------------------------- villages
+
+    private final class Villages implements SubCommand {
+
+        @Override
+        public String getName() {
+            return "villages";
+        }
+
+        @Override
+        public String getPermission() {
+            return "chunkbound.admin";
+        }
+
+        @Override
+        public String getUsage() {
+            return "/chunkbound villages [discover|adopt]";
+        }
+
+        @Override
+        public String getDescription() {
+            return "Adopted villages and their quests.";
+        }
+
+        @Override
+        public void execute(CommandSender sender, String[] args) {
+            String action = args.length == 0 ? "list" : args[0].toLowerCase(Locale.ROOT);
+            switch (action) {
+                case "discover" -> {
+                    send(sender, "<yellow>Searching inside the border - a structure lookup can "
+                            + "take a moment and may generate chunks.");
+                    int found = plugin.villages().discoverInsideBorder();
+                    send(sender, found > 0
+                            ? "<green>Adopted " + found + " new village(s)."
+                            : "<gray>Nothing new inside the border.");
+                }
+                case "adopt" -> {
+                    if (!(sender instanceof Player player)) {
+                        send(sender, "<red>Stand where you want the village adopted.");
+                        return;
+                    }
+                    var village = plugin.villages().adopt(player.getLocation());
+                    send(sender, village == null
+                            ? "<red>Not adopted - one is already registered nearby."
+                            : "<green>Adopted <white>" + village.name() + "</white>.");
+                }
+                default -> {
+                    var all = plugin.villages().villages();
+                    if (all.isEmpty()) {
+                        send(sender, "<gray>No villages adopted yet. They are found when a tier "
+                                + "opens, or with <white>/chunkbound villages discover</white>.");
+                        return;
+                    }
+                    send(sender, "<gold>--- Villages (" + all.size() + ") ---");
+                    for (var village : all) {
+                        var open = plugin.villages().openQuest(village);
+                        send(sender, "<gray>" + village.name() + " <dark_gray>at "
+                                + village.centre().getBlockX() + ", " + village.centre().getBlockZ()
+                                + (village.hasQuestgiver() ? " giver=" + village.questgiverName()
+                                        : " <red>no giver yet</red>")
+                                + " <dark_gray>" + (open == null ? "all quests done"
+                                        : open.type() + " open"));
+                    }
+                }
+            }
+        }
+
+        @Override
+        public List<String> tabComplete(CommandSender sender, String[] args) {
+            return args.length == 1 ? List.of("list", "discover", "adopt") : List.of();
+        }
+    }
+
     // ------------------------------------------------------------------ reload
 
     private final class Reload implements SubCommand {
@@ -703,6 +777,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
             plugin.dimensions().reset();
             plugin.portal().reset();
             plugin.hubBuilding().reset();
+            plugin.villages().reset();
             plugin.gates().reset();
             plugin.clearStartedMarker();
             plugin.border().applyStartingBorder();

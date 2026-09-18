@@ -193,6 +193,34 @@ time. That fight is the important thing.
 
 ---
 
+## Villages
+
+The world generates villages on its own, and as the border opens, real ones come into reach. When
+one does, it gets adopted: it takes a name, and somebody in it becomes a **questgiver** with a name
+over their head.
+
+Right-click them. They will want one of three things:
+
+- **Fetch** — bring back a quantity of something. Deliberately *not* the materials the border tier
+  wants, so you are never doing the same job twice.
+- **Kill** — deal with a number of a named mob, anywhere. Progress counts wherever you are.
+- **Delivery** — carry a parcel to another village. They will tell you the name of the place but
+  not where it is. Finding it is the job.
+
+Two things worth knowing:
+
+- **Quests are a race.** The first person to finish one takes the reward and it closes for
+  everyone. Nobody else can hand it in after that.
+- **They never expire.** A village found on the first evening still has its quests on the last.
+
+Rewards are points, and occasionally a **Border Shard** — which makes questing a third way to get
+one, alongside Vault Crates and the shop.
+
+That is really why expanding is worth it. A new ring is not just a bigger number; it is villages
+you have never seen, with work in them.
+
+---
+
 ## The last hour
 
 The border stops expanding and starts **closing**, smoothly, all the way down to a ring around

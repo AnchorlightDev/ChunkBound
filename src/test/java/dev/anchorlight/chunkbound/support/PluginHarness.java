@@ -4,6 +4,7 @@ import dev.anchorlight.chunkbound.ChunkBoundPlugin;
 import dev.anchorlight.chunkbound.config.ConfigManager;
 import dev.anchorlight.chunkbound.tier.DimensionState;
 import dev.anchorlight.chunkbound.tier.Dimension;
+import dev.anchorlight.chunkbound.village.VillageManager;
 import dev.anchorlight.stonelib.message.MessageService;
 import dev.anchorlight.stonelib.scaling.PopulationWindow;
 import dev.anchorlight.stonelib.yaml.YamlStore;
@@ -37,6 +38,8 @@ public final class PluginHarness {
     public final ChunkBoundPlugin plugin = mock(ChunkBoundPlugin.class);
     public final ConfigManager configs = mock(ConfigManager.class);
     public final MessageService messages = mock(MessageService.class);
+    /** Stubbed by default so anything that opens a tier works; override to use a real one. */
+    public final VillageManager villages = mock(VillageManager.class);
 
     public final YamlConfiguration tiersConfig = new YamlConfiguration();
     public final YamlConfiguration mainConfig = new YamlConfiguration();
@@ -44,6 +47,7 @@ public final class PluginHarness {
     public final YamlConfiguration challengesConfig = new YamlConfiguration();
     public final YamlConfiguration shopConfig = new YamlConfiguration();
     public final YamlConfiguration eventsConfig = new YamlConfiguration();
+    public final YamlConfiguration villagesConfig = new YamlConfiguration();
 
     public final Path dataFolder;
     public final DimensionState dimensions;
@@ -77,6 +81,7 @@ public final class PluginHarness {
         when(plugin.configs()).thenReturn(configs);
         when(plugin.messages()).thenReturn(messages);
         when(plugin.dimensions()).thenReturn(dimensions);
+        when(plugin.villages()).thenReturn(villages);
         when(plugin.population()).thenReturn(new PopulationWindow(() -> online,
                 java.time.Duration.ofMinutes(30)));
 
@@ -86,6 +91,7 @@ public final class PluginHarness {
         when(configs.challenges()).thenReturn(challengesConfig);
         when(configs.shop()).thenReturn(shopConfig);
         when(configs.events()).thenReturn(eventsConfig);
+        when(configs.villages()).thenReturn(villagesConfig);
 
         // MessageService is a no-op here; what a manager says is not what these tests are about.
         when(messages.raw(anyString())).thenReturn("");

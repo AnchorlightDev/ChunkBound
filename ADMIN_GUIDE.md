@@ -201,6 +201,24 @@ included.
 ### `/chunkbound event <list | trigger <id>>`
 `blood_moon`, `mob_wave`, `supply_drop`, `meteor`.
 
+### `/chunkbound villages [discover | adopt]`
+- no argument — every adopted village, its questgiver and whether a quest is open
+- `discover` — search inside the border now. A structure lookup, so it can take a moment
+- `adopt` — adopt a village where you are standing, for a spot the search missed
+
+Villages are **adopted, not built**. RuinRun constructs them because superflat has none; here they
+generate naturally, so the plugin finds real ones inside the border, names them and presses a
+villager into service as questgiver. Discovery runs automatically when a tier opens, which is what
+makes expansion worth something beyond a bigger ring.
+
+A questgiver is claimed lazily, when a player is actually nearby — a villager only exists once its
+chunk is loaded, so a village adopted from a structure lookup has no giver until somebody visits.
+If the giver dies, the next visitor promotes a replacement.
+
+Quest rewards include a small **Border Shard** chance (`villages.yml` → `reward.shard_chance`).
+That is a third shard source beside crates and the shop, and it is the one players can go and *do*
+something about — worth raising if the shard valve keeps tripping.
+
 ### `/chunkbound points <give|set> <player> <amount>`
 
 ### `/chunkbound reload`
@@ -294,8 +312,8 @@ tier that is already filling — its requirement was locked when it started. Tha
 
 Flagged so nobody goes looking:
 
-- **Villages and quests** are not ported. The turn-in pattern they inspired is in, as the
-  contribution post.
+- **Village raids** are not ported. Villages and quests are in, but adopted rather than built -
+  see below.
 - **The late-game chaos shop is cut on purpose**, not deferred. The conditionally hidden late
   category is kept as The Frontier, but the targeted-griefing purchases are gone — spending a
   hoarded balance *on another player* fights the premise of an event where the whole scoreboard is

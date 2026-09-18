@@ -17,7 +17,7 @@ public final class ConfigManager {
 
     public static final List<String> FILES = List.of(
             "config.yml", "border.yml", "tiers.yml", "challenges.yml",
-            "crates.yml", "shop.yml", "events.yml", "bosses.yml");
+            "crates.yml", "shop.yml", "events.yml", "bosses.yml", "villages.yml");
 
     private final MultiConfigManager delegate;
 
@@ -62,6 +62,11 @@ public final class ConfigManager {
         return delegate.get("bosses.yml");
     }
 
+    /** Adopted villages and their quests. */
+    public FileConfiguration villages() {
+        return delegate.get("villages.yml");
+    }
+
     /** Summary line for the startup log, so staff can see what actually loaded. */
     public String summary() {
         return "configs=" + FILES.size()
@@ -71,7 +76,8 @@ public final class ConfigManager {
                 + " timedChallenges=" + sectionSize(challenges(), "timed")
                 + " crateTiers=" + sectionSize(crates(), "tiers")
                 + " bosses=" + sectionSize(bosses(), "bosses")
-                + " shopCategories=" + sectionSize(shop(), "categories");
+                + " shopCategories=" + sectionSize(shop(), "categories")
+                + " villagePrefixes=" + villages().getStringList("naming.prefixes").size();
     }
 
     private static int sectionSize(FileConfiguration configuration, String path) {

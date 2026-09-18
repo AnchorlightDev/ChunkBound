@@ -25,6 +25,8 @@ import dev.anchorlight.chunkbound.border.BorderManager;
 import dev.anchorlight.chunkbound.tier.DimensionState;
 import dev.anchorlight.chunkbound.tier.GateManager;
 import dev.anchorlight.chunkbound.tier.TierLadder;
+import dev.anchorlight.chunkbound.village.VillageListener;
+import dev.anchorlight.chunkbound.village.VillageManager;
 import dev.anchorlight.chunkbound.world.HubBuilding;
 import dev.anchorlight.chunkbound.world.PortalDecision;
 import dev.anchorlight.chunkbound.world.StructureGuarantee;
@@ -89,6 +91,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
     private HubBuilding hubBuilding;
     private StructureGuarantee structures;
     private PortalDecision portal;
+    private VillageManager villages;
     private ChallengeListener challengeListener;
 
     private BukkitTask upkeepTask;
@@ -151,6 +154,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         worldEvents = new WorldEventManager(this);
         worldEvents.reload();
         portal = new PortalDecision(this, stateStore);
+        villages = new VillageManager(this, stateStore);
         display = new DisplayManager(this);
         endgame = new EndgameManager(this);
 
@@ -162,6 +166,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         gates.load();
         shop.load();
         portal.load();
+        villages.load();
 
         registerListeners();
         registerCommands();
@@ -221,6 +226,9 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         if (shop != null) {
             shop.save();
         }
+        if (villages != null) {
+            villages.save();
+        }
         if (points != null) {
             points.stopAutosave();
             points.saveNowBlocking();
@@ -238,6 +246,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         manager.registerEvents(new ShopListener(this), this);
         manager.registerEvents(new BossListener(this), this);
         manager.registerEvents(new dev.anchorlight.chunkbound.worldevent.WorldEventListener(this), this);
+        manager.registerEvents(new VillageListener(this), this);
         // One listener covers every StoneLib menu the plugin opens, including the shop.
         manager.registerEvents(new MenuListener(), this);
     }
@@ -346,6 +355,8 @@ public final class ChunkBoundPlugin extends JavaPlugin {
                 + ", tiers opened " + gates.openedTierCount() + "/" + ladder.size());
         getLogger().info("Dimensions reached: " + dimensions.describe());
         getLogger().info("End route: " + portal.describe());
+        getLogger().info("Villages: " + villages.villages().size() + " adopted, "
+                + villages.questCount() + " quest(s).");
         getLogger().info("RallyPoint: " + (rallyPoint.present() ? "present" : "absent"));
         getLogger().info("-------------------------------------------");
     }
@@ -454,6 +465,10 @@ public final class ChunkBoundPlugin extends JavaPlugin {
 
     public PortalDecision portal() {
         return portal;
+    }
+
+    public VillageManager villages() {
+        return villages;
     }
 
     public World overworld() {

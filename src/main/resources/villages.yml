@@ -1,0 +1,150 @@
+# =====================================================================
+# ChunkBound - villages and quests
+#
+# ADOPTED, NOT BUILT.
+#
+# RuinRun constructs its villages, and has to: a superflat map is empty,
+# so if the plugin does not build a destination there is no destination.
+# ChunkBound runs on a NORMAL world where villages already generate, so
+# building more would put a village inside a village.
+#
+# Instead the plugin FINDS the ones that are there, gives each a name
+# and a questgiver, and leaves the buildings alone.
+#
+# That inversion is what makes villages the reward for expanding.
+# Discovery runs when a tier OPENS and only adopts villages that are
+# actually inside the border - so the content genuinely unlocks with
+# the ring rather than merely being revealed.
+#
+# Quests are a RACE: the first player to finish one takes the reward
+# and it closes for everyone else. They never expire.
+# =====================================================================
+
+config-version: 1
+
+enabled: true
+
+# How many villages will ever be adopted. A cap, not a target - on a
+# generous map the search would otherwise keep finding more.
+max_villages: 12
+
+# Two villages closer than this are treated as one. Village structures
+# can generate in clusters, and three questgivers in one hamlet reads
+# as a bug.
+minimum_gap: 96.0
+
+# How far from a village centre to look for a villager to press into
+# service. Claimed lazily, when a player is actually nearby - a villager
+# only exists once its chunk is loaded.
+questgiver_search_radius: 48.0
+
+# How close a player must be for arrival to register, for deliveries.
+arrival_radius: 32.0
+
+quests_per_village: 2
+quest_types: [FETCH, KILL, DELIVERY]
+
+complete_sound: "entity.villager.yes"
+
+# ---------------------------------------------------------------------
+# REWARDS
+#
+# The shard chance is deliberate: it is a THIRD source of Border Shards
+# beside crates and the shop. A shard tier that stalls has an
+# anti-deadlock valve, but a quest someone can actually go and do is a
+# better answer than waiting for a valve to trip.
+#
+# Keep it low. A shard should stay a thing you either have or do not.
+# ---------------------------------------------------------------------
+reward:
+  points: 25
+  shard_chance: 0.08
+
+# ---------------------------------------------------------------------
+# FETCH - bring a quantity back to the giver
+#
+# Keep this list away from the materials tiers ask for, or players will
+# reasonably wonder why the same cobblestone counts twice.
+# ---------------------------------------------------------------------
+fetch_materials:
+  - LEATHER
+  - WHEAT
+  - PAPER
+  - GLASS
+  - BRICK
+  - STRING
+  - BONE
+fetch_amount_min: 8
+fetch_amount_max: 24
+
+# ---------------------------------------------------------------------
+# KILL - kill a number of a named mob, anywhere
+# ---------------------------------------------------------------------
+kill_mobs:
+  - ZOMBIE
+  - SKELETON
+  - SPIDER
+  - CREEPER
+  - PILLAGER
+kill_amount_min: 5
+kill_amount_max: 15
+
+# ---------------------------------------------------------------------
+# DELIVERY - carry a parcel to another named village
+#
+# The destination is NAMED but never given coordinates. Finding the
+# place is the quest, and it is the one that most directly rewards a
+# border that has just grown.
+# ---------------------------------------------------------------------
+delivery_parcel: PAPER
+
+# ---------------------------------------------------------------------
+# NAMING
+#
+# Curated word lists rather than real place names: real city names read
+# wrong beside The Hollow King and The Deep Thing.
+#
+# Names are derived from the village's coordinates, so the same village
+# always resolves to the same name and nothing has to be saved.
+# ---------------------------------------------------------------------
+naming:
+  standalone_chance: 0.10
+  standalone:
+    - Quarrow
+    - Stillwater
+    - Lastlight
+    - Gallowmere
+    - Thistledown
+  prefixes:
+    - Ash
+    - Grey
+    - Thorn
+    - Cold
+    - Raven
+    - Black
+    - Marrow
+    - Bitter
+    - Elder
+    - Hollow
+  suffixes:
+    - ford
+    - hollow
+    - wick
+    - moor
+    - barrow
+    - mere
+    - gate
+    - fen
+    - reach
+    - fall
+  given_names:
+    - Maren
+    - Halric
+    - Ode
+    - Bess
+    - Corwin
+    - Tamsin
+    - Aldith
+    - Renn
+    - Gedde
+    - Wyn

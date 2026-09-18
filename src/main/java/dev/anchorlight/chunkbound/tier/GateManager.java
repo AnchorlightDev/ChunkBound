@@ -455,6 +455,13 @@ public final class GateManager {
             plugin.border().enqueue(tier.diameter(), tier.name());
         }
         plugin.structures().ensureRingForTier(previousDiameter, tier.diameter());
+        // New ground means new villages in reach. This is most of what makes an
+        // expansion worth having beyond a bigger number.
+        int adopted = plugin.villages().discoverInsideBorder();
+        if (adopted > 0) {
+            plugin.getLogger().info("Tier " + tier.id() + " brought " + adopted
+                    + " new village(s) into reach.");
+        }
 
         // The next tier starts taking contributions once the ring has finished moving, so the
         // expansion is its own moment rather than being stepped on by the next bar appearing.
