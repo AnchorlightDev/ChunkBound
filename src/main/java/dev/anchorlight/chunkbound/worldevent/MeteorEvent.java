@@ -18,19 +18,25 @@ import java.util.List;
 /**
  * A meteor: a telegraphed strike that leaves a small crater with ore in it.
  *
- * <p>The other event §8 flagged for normal-terrain rework. Two problems had to be solved that a
- * superflat map does not have.
+ * <p>The other event reworked for normal terrain. Two problems had to be solved that a superflat
+ * map does not have.
  *
  * <p><strong>Where it lands.</strong> Same as the supply drop - the impact point is resolved
  * through {@code Terrain} so it does not land in the sea or in a treetop.
  *
  * <p><strong>How much it destroys.</strong> On a disposable flat map a crater costs nothing. Here
  * the terrain inside the ring is the resource supply for the next tier and quite possibly somebody
- * has built on it, so the crater is small, shallow, and refuses to break anything it should not -
- * it carves through stone and dirt and stops at bedrock, water and player-placed blocks it cannot
- * distinguish from terrain. The reward is the ore seam it exposes, not the hole.
+ * has built on it, so the crater is small, shallow, and refuses to break anything it should not.
+ * The reward is the ore it drops, not the hole.
+ *
+ * <p>The crater is <em>not</em> tracked for restoration: it is meant to be a permanent mark, and a
+ * meteor scar that healed itself five minutes later would be a strange thing to look at.
  */
-public final class MeteorEvent {
+public final class MeteorEvent extends WorldEvent {
+
+    public MeteorEvent(ChunkBoundPlugin plugin) {
+        super(plugin, "meteor");
+    }
 
     /** Blocks the crater will never remove, whatever the radius. */
     private static boolean protectedBlock(Material material) {
@@ -42,50 +48,47 @@ public final class MeteorEvent {
         };
     }
 
-    private final ChunkBoundPlugin plugin;
-
-    public MeteorEvent(ChunkBoundPlugin plugin) {
-        this.plugin = plugin;
-    }
-
-    private org.bukkit.configuration.ConfigurationSection config() {
-        var section = plugin.configs().events().getConfigurationSection("meteor");
-        return section == null ? plugin.configs().events().createSection("meteor") : section;
-    }
-
-    /** Picks a point inside the border, warns, then strikes. */
-    public boolean strikeSomewhere() {
+    @Override
+    protected void begin(Location where) {
         World world = plugin.overworld();
         if (world == null) {
-            return false;
+            stop();
+            return;
         }
-        Location target = Terrain.randomInsideBorder(world,
+        Location target = where != null ? where : Terrain.randomInsideBorder(world,
                 config().getDouble("min_distance_from_hub", 32.0),
                 config().getInt("placement_attempts", 40));
         if (target == null) {
             plugin.getLogger().info("Meteor skipped - no standable impact point inside the border.");
-            return false;
+            stop();
+            return;
         }
         int warningSeconds = Math.max(3, config().getInt("warning_seconds", 10));
-        plugin.messages().sendNamed(Bukkit.getServer(), "event.meteor_incoming",
+        announce("event.meteor_incoming",
                 "x", target.getBlockX(), "z", target.getBlockZ(), "seconds", warningSeconds);
-        Sounds.toAll(config().getString("warning_sound", "entity.wither.spawn"), 0.8f, 0.5f);
+        sound("warning_sound", "entity.wither.spawn");
 
         // Telegraphed, so anyone standing there can move. An unavoidable strike on a world people
         // have built in is a grief with extra steps.
         for (int i = 0; i < warningSeconds; i++) {
-            long delay = i * 20L;
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            track(Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 World w = target.getWorld();
                 if (w != null) {
                     w.spawnParticle(Particle.FLAME, target.clone().add(0, 1, 0),
                             40, 1.5, 0.5, 1.5, 0.01);
                 }
-            }, delay);
+            }, i * 20L));
         }
-        Bukkit.getScheduler().runTaskLater(plugin, () -> impact(target),
-                warningSeconds * 20L);
-        return true;
+        track(Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            impact(target);
+            finish();
+        }, warningSeconds * 20L));
+    }
+
+    @Override
+    protected void end() {
+        // The crater stays on purpose - see the class note.
+        keepBlocks();
     }
 
     private void impact(Location target) {
@@ -117,7 +120,6 @@ public final class MeteorEvent {
                 }
             }
         }
-        // The payload: the reason anyone walks to the crater.
         LootTable loot = LootTable.fromSection(config(), "loot", plugin.getLogger());
         List<ItemStack> items = loot.isEmpty() ? List.of()
                 : loot.roll(Math.max(1, config().getInt("rolls", 4)));
@@ -128,7 +130,6 @@ public final class MeteorEvent {
             world.getBlockAt(target.getBlockX(), target.getBlockY() - depth,
                     target.getBlockZ()).setType(core, false);
         }
-        // Anyone still standing in it takes a hit, scaled by distance.
         double damage = config().getDouble("damage", 6.0);
         double damageRadius = radius + 2.0;
         for (Player player : world.getPlayers()) {
@@ -137,8 +138,7 @@ public final class MeteorEvent {
                 player.damage(damage * Math.max(0.0, 1.0 - distance / damageRadius));
             }
         }
-        plugin.messages().sendNamed(Bukkit.getServer(), "event.meteor_impact",
-                "x", target.getBlockX(), "z", target.getBlockZ());
+        announce("event.meteor_impact", "x", target.getBlockX(), "z", target.getBlockZ());
         plugin.getLogger().info("Meteor impact at " + Terrain.describe(target)
                 + ": " + removed + " blocks removed, " + items.size() + " stack(s) dropped.");
     }

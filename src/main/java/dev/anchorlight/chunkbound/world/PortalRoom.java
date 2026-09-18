@@ -60,6 +60,13 @@ public final class PortalRoom {
      *
      * <p>Existing frames keep their eyes, so this is safe to re-run: a staff member repairing a
      * griefed room does not undo the community's progress toward lighting it.
+     *
+     * <p><strong>The eye state is captured before anything is touched.</strong> That ordering is
+     * the whole of it, and getting it wrong is silent: the shell loop below clears the room
+     * interior, and the frame positions are inside that interior, so reading {@code hasEye()} at
+     * the moment each frame is placed reads a block that was set to air moments earlier and
+     * always answers false. The room would then be rebuilt correctly, with twelve blank frames,
+     * and the end-frames goal - which counts eyes - would quietly regress with it.
      */
     public void place(Location centre) {
         if (centre == null || centre.getWorld() == null) {
@@ -71,6 +78,19 @@ public final class PortalRoom {
         int roomRadius = Math.max(4, config.getInt("portal_room.room_radius", 5));
         int roomHeight = Math.max(4, config.getInt("portal_room.room_height", 5));
         Material shell = Material.STONE_BRICKS;
+
+        // Read first, build second. See the note above.
+        boolean[] hadEye = new boolean[FRAME_OFFSETS.length];
+        int preserved = 0;
+        for (int i = 0; i < FRAME_OFFSETS.length; i++) {
+            Block block = world.getBlockAt(centre.getBlockX() + FRAME_OFFSETS[i][0],
+                    centre.getBlockY(), centre.getBlockZ() + FRAME_OFFSETS[i][1]);
+            hadEye[i] = block.getBlockData() instanceof EndPortalFrame existing
+                    && existing.hasEye();
+            if (hadEye[i]) {
+                preserved++;
+            }
+        }
 
         for (int x = -roomRadius; x <= roomRadius; x++) {
             for (int z = -roomRadius; z <= roomRadius; z++) {
@@ -90,19 +110,19 @@ public final class PortalRoom {
                         centre.getBlockZ() + z).setType(Material.LAVA, false);
             }
         }
-        for (int[] offset : FRAME_OFFSETS) {
+        for (int i = 0; i < FRAME_OFFSETS.length; i++) {
+            int[] offset = FRAME_OFFSETS[i];
             Block block = world.getBlockAt(centre.getBlockX() + offset[0], centre.getBlockY(),
                     centre.getBlockZ() + offset[1]);
-            boolean hadEye = block.getBlockData() instanceof EndPortalFrame existing
-                    && existing.hasEye();
             block.setType(Material.END_PORTAL_FRAME, false);
             if (block.getBlockData() instanceof EndPortalFrame frame) {
                 frame.setFacing(facingFor(offset[0], offset[1]));
-                frame.setEye(hadEye);
+                frame.setEye(hadEye[i]);
                 block.setBlockData(frame, false);
             }
         }
-        plugin.getLogger().info("Portal room placed at " + describe(centre) + " with 12 frames.");
+        plugin.getLogger().info("Portal room placed at " + describe(centre) + " with 12 frames"
+                + (preserved > 0 ? ", preserving " + preserved + " eye(s)" : "") + ".");
     }
 
     /**

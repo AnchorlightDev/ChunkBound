@@ -261,6 +261,13 @@ Also check nobody left a simulation running — `status` flags it in red.
 Only happens if the plugin was unloaded uncleanly. A relog clears it. The plugin removes its bars
 on disable.
 
+### An event seems stuck, or two fired at once
+
+Only one world event runs at a time - two overlapping are indistinguishable from a bug, and two
+that both force the time of day would fight each other. `/chunkbound status` does not show the
+active event; the console line `World event: <id>` is the record. A stuck event clears on
+`/chunkbound reload`.
+
 ### Supply drops / meteors are not appearing
 
 They skip rather than force placement when no standable ground can be found — normal on a
@@ -287,9 +294,8 @@ tier that is already filling — its requirement was locked when it started. Tha
 
 Flagged so nobody goes looking:
 
-- **World events**: Fog, SpawnerTower, Reflection and Ruin are not ported. BloodMoon, MobWave,
-  SupplyDrop and Meteor are.
-- **Villages and quests** are not ported.
+- **Villages and quests** are not ported. The turn-in pattern they inspired is in, as the
+  contribution post.
 - **The late-game chaos shop is cut on purpose**, not deferred. The conditionally hidden late
   category is kept as The Frontier, but the targeted-griefing purchases are gone — spending a
   hoarded balance *on another player* fights the premise of an event where the whole scoreboard is

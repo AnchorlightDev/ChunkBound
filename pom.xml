@@ -100,6 +100,17 @@
       <version>4.116.1</version>
       <scope>test</scope>
     </dependency>
+    <!--
+      The managers take the plugin as their only route to everything else, so mocking it is what
+      makes them testable without standing up a whole server. MockBukkit supplies the Bukkit types;
+      Mockito supplies the plugin around them.
+    -->
+    <dependency>
+      <groupId>org.mockito</groupId>
+      <artifactId>mockito-core</artifactId>
+      <version>5.23.0</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>

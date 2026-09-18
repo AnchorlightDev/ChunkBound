@@ -2,7 +2,6 @@ package dev.anchorlight.chunkbound.worldevent;
 
 import dev.anchorlight.chunkbound.ChunkBoundPlugin;
 import dev.anchorlight.stonelib.loot.LootTable;
-import dev.anchorlight.stonelib.sound.Sounds;
 import dev.anchorlight.stonelib.world.Terrain;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -17,115 +16,100 @@ import java.util.List;
 /**
  * A crate of supplies dropped somewhere inside the border.
  *
- * <p>This is one of the two events §8 flagged for normal-terrain rework, and the reason is worth
- * stating: RuinRun places its drop at {@code getHighestBlockAt(x, z) + 1} on a superflat world,
- * where the surface is a constant and that is always correct. On generated terrain the same call
- * lands the crate in the sea, in the canopy of a tree, or on a one-block spire on a cliff face -
- * often enough that it is the thing players notice about the event.
+ * <p>One of the two events reworked for normal terrain. RuinRun places its drop at
+ * {@code getHighestBlockAt(x, z) + 1} on a superflat world, where the surface is a constant and
+ * that is always correct. On generated terrain the same call lands the crate in the sea, in the
+ * canopy of a tree, or on a one-block spire - often enough to be the thing players notice.
  *
- * <p>Placement now goes through StoneLib's {@code Terrain}, which resolves the column ignoring
- * leaves, rejects liquid and unstable footing, and samples uniformly by area so drops do not
- * cluster near the hub. If nothing standable can be found the drop is <em>skipped</em> rather than
- * forced: a crate at the bottom of the ocean is worse than no crate.
+ * <p>Placement now goes through {@code Terrain}, which resolves the column ignoring leaves,
+ * rejects liquid and unstable footing, and samples uniformly by area so drops do not cluster near
+ * the hub. If nothing standable can be found the drop is <em>skipped</em> rather than forced: a
+ * crate at the bottom of the ocean is worse than no crate.
+ *
+ * <p>Note which blocks are tracked and which are not. The marker beam is tracked, so it is removed
+ * when the event ends - it is scenery this event imposed. The chest is deliberately <em>not</em>
+ * tracked: someone may be two hundred blocks away and walking toward it, and a crate that
+ * evaporates on a timer is worse than a looted chest left standing.
  */
-public final class SupplyDropEvent {
+public final class SupplyDropEvent extends WorldEvent {
 
-    private final ChunkBoundPlugin plugin;
+    /** Set when a purchase asked for a drop, so the broadcast can name the buyer. */
+    private String buyer;
 
     public SupplyDropEvent(ChunkBoundPlugin plugin) {
-        this.plugin = plugin;
-    }
-
-    private org.bukkit.configuration.ConfigurationSection config() {
-        var section = plugin.configs().events().getConfigurationSection("supply_drop");
-        return section == null
-                ? plugin.configs().events().createSection("supply_drop") : section;
-    }
-
-    /** Drops somewhere random inside the border. */
-    public boolean dropSomewhere() {
-        World world = plugin.overworld();
-        if (world == null) {
-            return false;
-        }
-        double minDistance = config().getDouble("min_distance_from_hub", 20.0);
-        Location where = Terrain.randomInsideBorder(world, minDistance,
-                config().getInt("placement_attempts", 40));
-        if (where == null) {
-            plugin.getLogger().info("Supply drop skipped - no standable ground found inside the"
-                    + " border after " + config().getInt("placement_attempts", 40)
-                    + " attempts. On a mostly-water ring this is expected.");
-            return false;
-        }
-        return place(where, null);
+        super(plugin, "supply_drop");
     }
 
     /** Drops at a specific place, for a shop purchase. */
     public boolean dropAt(Location requested, String source) {
-        if (requested == null || requested.getWorld() == null) {
-            return false;
-        }
-        Location where = Terrain.nearestStandable(requested.getWorld(),
-                requested.getBlockX(), requested.getBlockZ(),
-                config().getInt("bought_search_radius", 12));
-        if (where == null) {
-            plugin.getLogger().warning("Bought supply drop found no standable ground near "
-                    + Terrain.describe(requested) + ".");
-            return false;
-        }
-        return place(where, source);
+        this.buyer = source;
+        boolean ok = start(requested);
+        this.buyer = null;
+        return ok;
     }
 
-    private boolean place(Location where, String source) {
-        World world = where.getWorld();
+    @Override
+    protected void begin(Location where) {
+        World world = plugin.overworld();
         if (world == null) {
-            return false;
+            stop();
+            return;
+        }
+        Location at = resolvePlacement(world, where);
+        if (at == null) {
+            plugin.getLogger().info("Supply drop skipped - no standable ground found. "
+                    + "On a mostly-water ring this is expected.");
+            stop();
+            return;
         }
         LootTable loot = LootTable.fromSection(config(), "loot", plugin.getLogger());
         if (loot.isEmpty()) {
             plugin.getLogger().warning("Supply drop has an empty loot table - nothing to drop.");
-            return false;
+            stop();
+            return;
         }
-        Block block = world.getBlockAt(where.getBlockX(), where.getBlockY(), where.getBlockZ());
+        Block block = at.getWorld().getBlockAt(at.getBlockX(), at.getBlockY(), at.getBlockZ());
+        // Untracked on purpose - see the class note. The crate stays.
         block.setType(Material.CHEST, false);
         if (!(block.getState() instanceof Chest chest)) {
             plugin.getLogger().warning("Supply drop could not place a chest at "
-                    + Terrain.describe(where) + ".");
-            return false;
+                    + Terrain.describe(at) + ".");
+            stop();
+            return;
         }
         List<ItemStack> items = loot.roll(Math.max(1, config().getInt("rolls", 6)));
         items.forEach(item -> chest.getInventory().addItem(item));
 
-        // A beacon beam so it can be found. On generated terrain a chest on the ground is
+        // Tracked, so it goes when the event does. On generated terrain a chest on the ground is
         // genuinely hard to spot, which a flat map never has to solve for.
         if (config().getBoolean("marker_beam", true)) {
-            markBeam(world, where);
+            setTracked(at.getWorld().getBlockAt(at.getBlockX(), at.getBlockY() - 2, at.getBlockZ()),
+                    Material.GLOWSTONE);
         }
-        Sounds.toAll(config().getString("sound", "entity.firework_rocket.launch"), 1.0f, 1.0f);
-        plugin.messages().sendNamed(Bukkit.getServer(),
-                source == null ? "event.supply_drop" : "event.supply_drop_bought",
-                "x", where.getBlockX(), "y", where.getBlockY(), "z", where.getBlockZ(),
-                "player", source == null ? "" : source);
-        plugin.getLogger().info("Supply drop at " + Terrain.describe(where)
+        sound("sound", "entity.firework_rocket.launch");
+        announce(buyer == null ? "event.supply_drop" : "event.supply_drop_bought",
+                "x", at.getBlockX(), "y", at.getBlockY(), "z", at.getBlockZ(),
+                "player", buyer == null ? "" : buyer);
+        plugin.getLogger().info("Supply drop at " + Terrain.describe(at)
                 + " with " + items.size() + " item stack(s).");
-        return true;
+
+        track(Bukkit.getScheduler().runTaskLater(plugin, this::finish,
+                Math.max(200L, config().getLong("marker_seconds", 300) * 20L)));
     }
 
-    /**
-     * A short-lived beacon beam under the drop.
-     *
-     * <p>Removed on a timer so the map is not gradually littered with iron blocks - the crate is
-     * meant to be a moment, not a landmark.
-     */
-    private void markBeam(World world, Location where) {
-        Block base = world.getBlockAt(where.getBlockX(), where.getBlockY() - 2, where.getBlockZ());
-        Material previous = base.getType();
-        base.setType(Material.GLOWSTONE, false);
-        long ticks = Math.max(200L, config().getLong("marker_seconds", 300) * 20L);
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (base.getType() == Material.GLOWSTONE) {
-                base.setType(previous, false);
-            }
-        }, ticks);
+    private Location resolvePlacement(World world, Location where) {
+        if (where == null) {
+            return Terrain.randomInsideBorder(world,
+                    config().getDouble("min_distance_from_hub", 20.0),
+                    config().getInt("placement_attempts", 40));
+        }
+        World target = where.getWorld() == null ? world : where.getWorld();
+        return Terrain.nearestStandable(target, where.getBlockX(), where.getBlockZ(),
+                config().getInt("bought_search_radius", 12));
+    }
+
+    @Override
+    protected void end() {
+        // The beam is restored by the base class. The chest was never tracked, so it stays.
     }
 }

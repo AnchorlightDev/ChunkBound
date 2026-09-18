@@ -41,6 +41,15 @@ events:
   meteor:
     enabled: true
     weight: 2.0
+  fog:
+    enabled: true
+    weight: 1.5
+  spawner_tower:
+    enabled: true
+    weight: 1.5
+  reflection:
+    enabled: true
+    weight: 1.0
 
 # ---------------------------------------------------------------------
 blood_moon:
@@ -110,3 +119,120 @@ meteor:
     - { material: COAL, min: 8, max: 16, weight: 14 }
     - { material: DIAMOND, min: 1, max: 3, weight: 8 }
     - { material: NETHERITE_SCRAP, min: 1, max: 1, weight: 2 }
+
+# ---------------------------------------------------------------------
+# FOG
+#
+# Darkness on everyone, night forced, and the hostiles that are ALREADY
+# out there start hunting. It spawns nothing - which is why it reads so
+# differently on a normal world than on a superflat one. There is
+# genuinely something in the dark, and it was already there.
+#
+# Deliberately short and HARD-CAPPED at 600s in code. Mobs you cannot
+# see wipe people fast.
+fog:
+  duration_seconds: 300
+  max_duration_seconds: 420
+  darkness_amplifier: 0
+  hunt_range: 48.0
+  night_time: 18000
+  dawn_on_end: true
+  end_time: 0
+  payout: 15
+  sound: "ambient.cave"
+
+# ---------------------------------------------------------------------
+# SPAWNER TOWER
+#
+# A tower rises, and the fight is a climb against the flow of mobs
+# pouring out of the base. Breaking the spawner at the top ends it and
+# collapses the tower.
+#
+# NORMAL-WORLD NOTE: every block is recorded as it is placed, and the
+# collapse restores exactly those and nothing else. RuinRun clears a
+# cuboid, which is right on a flat plain and would take the hillside
+# and any nearby player builds here.
+#
+# The defences are vanilla: Flame bows pressure the climb, Punch bows
+# turn every hit into a fall. That is the mechanic the tower is built
+# around.
+spawner_tower:
+  min_distance_from_hub: 50.0
+  placement_attempts: 40
+  height: 24
+  half_width: 3
+  wall_material: COBBLESTONE
+  stair_material: COBBLESTONE_STAIRS
+
+  spawner_type: SKELETON
+  spawner_player_range: 32
+
+  spawn_interval_ticks: 60
+  mobs_per_spawn: 3
+  max_alive_mobs: 28
+  archer_chance: 0.45
+  punch_bow_chance: 0.5
+  punch_level: 2
+  mob_health_multiplier: 1.0
+  melee_pool: [ZOMBIE, VINDICATOR]
+
+  collapse_warning_seconds: 5
+  collapse_damage: 40.0
+  payout: 30
+  spawner_breaker_bonus: 15
+  sound: "entity.wither.spawn"
+  collapse_tick_sound: "block.note_block.bass"
+  collapse_sound: "entity.generic.explode"
+
+# ---------------------------------------------------------------------
+# THE REFLECTION
+#
+# For a window, every online player is hunted by a copy of themselves.
+# NOT announced - no title, no broadcast. It is meant to land as a
+# thing you notice behind you.
+#
+# A reflection only ever targets its own player, and only that player
+# can damage it. That keeps the fight personal and stops one geared
+# player clearing the field for everybody.
+#
+# Mannequins have no AI: the plugin drives them by teleporting them
+# each tick. They can be lost by climbing something they cannot follow,
+# which is a legitimate way to survive one.
+reflection:
+  window_seconds: 120
+  health: 20.0
+  move_speed: 0.22
+  attack_reach: 2.2
+  attack_cooldown_ticks: 20
+  attack_damage: 4.0
+
+  spawn_distance_min: 8.0
+  spawn_distance_max: 15.0
+  show_name: false
+  armour_colour: 0xB02020
+
+  # Sword tier walks up with event progress, so one late on is a real
+  # threat and one on the first evening is not.
+  sword_curve: [WOODEN_SWORD, STONE_SWORD, IRON_SWORD, DIAMOND_SWORD]
+
+  kill_payout: 8
+  loot_rolls: 3
+  loot_table:
+    - { material: IRON_INGOT, min: 2, max: 5, weight: 20 }
+    - { material: GOLD_INGOT, min: 1, max: 4, weight: 14 }
+    - { material: EXPERIENCE_BOTTLE, min: 3, max: 8, weight: 12 }
+    - { material: DIAMOND, min: 1, max: 1, weight: 6 }
+    - { material: ENCHANTED_GOLDEN_APPLE, min: 1, max: 1, weight: 1 }
+
+  # Applied when your reflection kills YOU. This is the extra sting; it
+  # never takes points - that is one death and it already cost one
+  # death penalty.
+  penalty_seconds: 45
+  penalty_effects:
+    minecraft:slowness: 0
+    minecraft:mining_fatigue: 0
+
+  # Blank to make it land with no cue at all.
+  spawn_sound: "entity.illusioner.prepare_mirror"
+  kill_sound: "entity.player.levelup"
+  vanish_sound: "entity.illusioner.mirror_move"

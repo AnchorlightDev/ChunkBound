@@ -178,9 +178,18 @@ Every so often, without warning:
   there gets it.
 - **A meteor.** You get about ten seconds of warning and a column of flame at the impact point —
   move. It leaves a small crater with ore in it. It will not break bedrock, chests, or portals.
+- **The fog.** The light goes out and holds. Nothing new spawns — but everything already out there
+  starts actively hunting, and you cannot see it coming. Short, on purpose.
+- **A tower.** One rises somewhere visible, pouring mobs out of its base. The objective is the
+  spawner at the top, and the fight is the climb — the archers up there carry Punch bows, so every
+  hit is a fall. Break the spawner and the whole thing comes down, on a countdown. When it goes,
+  the ground underneath goes back exactly as it was.
+- **The Reflection.** Not announced. You will simply notice someone behind you wearing your face
+  and red armour. It is yours: nobody else can hurt it and it will not touch anyone else. Kill it
+  for loot, or lose it by climbing something it cannot follow.
 
-None of these fire while a gate boss is out or a gate challenge is running. That fight is the
-important thing.
+None of these fire while a gate boss is out or a gate challenge is running, and only one runs at a
+time. That fight is the important thing.
 
 ---
 

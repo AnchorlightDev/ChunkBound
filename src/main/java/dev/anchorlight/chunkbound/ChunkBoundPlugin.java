@@ -237,6 +237,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         manager.registerEvents(new ContributionListener(this), this);
         manager.registerEvents(new ShopListener(this), this);
         manager.registerEvents(new BossListener(this), this);
+        manager.registerEvents(new dev.anchorlight.chunkbound.worldevent.WorldEventListener(this), this);
         // One listener covers every StoneLib menu the plugin opens, including the shop.
         manager.registerEvents(new MenuListener(), this);
     }
@@ -271,6 +272,9 @@ public final class ChunkBoundPlugin extends JavaPlugin {
      * re-sent.
      */
     private void applyPhaseOnStartup() {
+        // A crash mid-Reflection can leave mannequins standing. Sweep before anything else runs.
+        worldEvents.sweepStrays();
+
         if (schedule.preEvent()) {
             getLogger().info("PRE-EVENT: opens " + clock().formatted(clock().start())
                     + ". Holding the border at tier 0.");

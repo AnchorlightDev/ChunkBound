@@ -20,35 +20,52 @@ import java.util.concurrent.ThreadLocalRandom;
  * dropping a mob wave on top of a gate boss makes the one fight that gates progression
  * unreadable, so events stand down while stage two is running.
  *
+ * <p>Only one event runs at a time. Two overlapping world events are indistinguishable from a bug
+ * from the player's side, and two that both force the time of day would fight each other.
+ *
  * <p>Intervals are stretched by the clock's {@code intervalScale}, so a frequency tuned for a
  * weekend does not become relentless over three weeks.
  */
 public final class WorldEventManager {
 
     /** One configured, weighted event. */
-    public record Entry(String id, double weight, boolean enabled) {
+    public record Weighted(String id, double weight, boolean enabled) {
     }
 
     private final ChunkBoundPlugin plugin;
-    private final Map<String, Entry> entries = new LinkedHashMap<>();
+    private final Map<String, WorldEvent> events = new LinkedHashMap<>();
+    private final Map<String, Weighted> weights = new LinkedHashMap<>();
 
     private final BloodMoonEvent bloodMoon;
-    private final MobWaveEvent mobWave;
     private final SupplyDropEvent supplyDrop;
-    private final MeteorEvent meteor;
+    private final SpawnerTowerEvent spawnerTower;
+    private final ReflectionEvent reflection;
 
+    private WorldEvent active;
     private BukkitTask task;
 
     public WorldEventManager(ChunkBoundPlugin plugin) {
         this.plugin = plugin;
         this.bloodMoon = new BloodMoonEvent(plugin);
-        this.mobWave = new MobWaveEvent(plugin);
         this.supplyDrop = new SupplyDropEvent(plugin);
-        this.meteor = new MeteorEvent(plugin);
+        this.spawnerTower = new SpawnerTowerEvent(plugin);
+        this.reflection = new ReflectionEvent(plugin);
+
+        register(bloodMoon);
+        register(new MobWaveEvent(plugin));
+        register(supplyDrop);
+        register(new MeteorEvent(plugin));
+        register(new FogEvent(plugin));
+        register(spawnerTower);
+        register(reflection);
+    }
+
+    private void register(WorldEvent event) {
+        events.put(event.id(), event);
     }
 
     public void reload() {
-        entries.clear();
+        weights.clear();
         ConfigurationSection section = plugin.configs().events().getConfigurationSection("events");
         if (section == null) {
             plugin.getLogger().warning("events.yml has no events section - world events are off.");
@@ -60,12 +77,17 @@ public final class WorldEventManager {
                 continue;
             }
             String id = rawId.toLowerCase(Locale.ROOT);
-            entries.put(id, new Entry(id,
+            if (!events.containsKey(id)) {
+                plugin.getLogger().warning("events.yml configures unknown world event '" + id
+                        + "' - ignored. Known: " + String.join(", ", events.keySet()));
+                continue;
+            }
+            weights.put(id, new Weighted(id,
                     Math.max(0, entry.getDouble("weight", 1.0)),
                     entry.getBoolean("enabled", true)));
         }
-        plugin.getLogger().info("World events loaded: " + entries.size() + " configured, "
-                + entries.values().stream().filter(Entry::enabled).count() + " enabled.");
+        plugin.getLogger().info("World events: " + events.size() + " implemented, "
+                + weights.values().stream().filter(Weighted::enabled).count() + " enabled.");
     }
 
     public void start() {
@@ -76,8 +98,8 @@ public final class WorldEventManager {
         }
         long base = Math.max(60L, plugin.configs().events().getLong("interval_seconds", 900));
         long scaled = Math.round(base * plugin.schedule().intervalScale());
-        long ticks = scaled * 20L;
-        task = plugin.getServer().getScheduler().runTaskTimer(plugin, this::roll, ticks, ticks);
+        task = plugin.getServer().getScheduler().runTaskTimer(plugin, this::roll,
+                scaled * 20L, scaled * 20L);
         plugin.getLogger().info("World events every ~" + scaled + "s (base " + base
                 + "s, scaled x" + String.format(Locale.ROOT, "%.2f",
                 plugin.schedule().intervalScale()) + ").");
@@ -90,9 +112,17 @@ public final class WorldEventManager {
         }
     }
 
+    /**
+     * A crash can leave a previous run's entities standing. Swept on enable, before anything else
+     * runs, so the morning after does not start with a field of leftover mannequins.
+     */
+    public void sweepStrays() {
+        reflection.sweepStrays();
+    }
+
     /** Picks and fires one event, if conditions allow. */
     private void roll() {
-        if (!plugin.schedule().live()) {
+        if (!plugin.schedule().live() || active != null) {
             return;
         }
         if (plugin.gates().stageTwoLive()
@@ -102,16 +132,16 @@ public final class WorldEventManager {
         if (plugin.getServer().getOnlinePlayers().isEmpty()) {
             return;
         }
-        Entry chosen = pickWeighted();
+        Weighted chosen = pickWeighted();
         if (chosen != null) {
             trigger(chosen.id(), null);
         }
     }
 
-    private Entry pickWeighted() {
-        List<Entry> candidates = new ArrayList<>();
+    private Weighted pickWeighted() {
+        List<Weighted> candidates = new ArrayList<>();
         double total = 0;
-        for (Entry entry : entries.values()) {
+        for (Weighted entry : weights.values()) {
             if (entry.enabled() && entry.weight() > 0) {
                 candidates.add(entry);
                 total += entry.weight();
@@ -122,7 +152,7 @@ public final class WorldEventManager {
         }
         double roll = ThreadLocalRandom.current().nextDouble() * total;
         double running = 0;
-        for (Entry entry : candidates) {
+        for (Weighted entry : candidates) {
             running += entry.weight();
             if (roll <= running) {
                 return entry;
@@ -134,33 +164,65 @@ public final class WorldEventManager {
     /**
      * Fires a named event.
      *
-     * @return false when the id is unknown, so a staff command can say so
+     * @param source who asked for it, or null when it was scheduled
+     * @return false when the id is unknown or the event refused to start
      */
     public boolean trigger(String id, String source) {
+        return trigger(id, source, null);
+    }
+
+    public boolean trigger(String id, String source, Location where) {
         if (id == null) {
             return false;
         }
-        String key = id.toLowerCase(Locale.ROOT);
-        plugin.getLogger().info("World event: " + key
+        WorldEvent event = events.get(id.toLowerCase(Locale.ROOT));
+        if (event == null) {
+            plugin.getLogger().warning("Unknown world event '" + id + "'. Known: "
+                    + String.join(", ", events.keySet()));
+            return false;
+        }
+        if (active != null) {
+            plugin.getLogger().info("Refusing to start " + id + " - " + active.id()
+                    + " is still running.");
+            return false;
+        }
+        plugin.getLogger().info("World event: " + id
                 + (source == null ? " (scheduled)" : " (triggered by " + source + ")"));
-        return switch (key) {
-            case "blood_moon" -> bloodMoon.start();
-            case "mob_wave" -> mobWave.start();
-            case "supply_drop" -> supplyDrop.dropSomewhere();
-            case "meteor" -> meteor.strikeSomewhere();
-            default -> {
-                plugin.getLogger().warning("Unknown world event '" + key + "'.");
-                yield false;
-            }
-        };
+        if (!event.start(where)) {
+            return false;
+        }
+        // start() can finish synchronously - an event with nothing to do stops itself - so only
+        // hold it as active if it is genuinely still running.
+        active = event.running() ? event : null;
+        return true;
+    }
+
+    /** Called by an event when it has run its course. */
+    public void onEventFinished(WorldEvent event) {
+        event.stop();
+        if (active == event) {
+            active = null;
+        }
+    }
+
+    public WorldEvent active() {
+        return active;
     }
 
     public List<String> eventIds() {
-        return new ArrayList<>(entries.keySet());
+        return new ArrayList<>(events.keySet());
     }
 
     public boolean bloodMoonActive() {
-        return bloodMoon.active();
+        return bloodMoon.running();
+    }
+
+    public SpawnerTowerEvent spawnerTower() {
+        return spawnerTower;
+    }
+
+    public ReflectionEvent reflection() {
+        return reflection;
     }
 
     /** A supply drop at a specific place, for a shop purchase. */
@@ -170,7 +232,9 @@ public final class WorldEventManager {
 
     public void shutdown() {
         stop();
-        bloodMoon.stop();
-        mobWave.stop();
+        for (WorldEvent event : events.values()) {
+            event.stop();
+        }
+        active = null;
     }
 }
