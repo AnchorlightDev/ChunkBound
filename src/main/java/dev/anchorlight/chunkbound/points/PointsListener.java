@@ -24,6 +24,16 @@ public final class PointsListener implements Listener {
         plugin.points().track(player.getUniqueId(), player.getName());
 
         /*
+         * The kit comes first, and is NOT gated on the event being live: a player who joins during
+         * the pre-event hold is already standing in a one-chunk border, and if that chunk has no
+         * trees they cannot make a pickaxe - and without one, nothing else in the event is
+         * reachable. Issued once per player, ever.
+         */
+        if (!plugin.schedule().finished()) {
+            plugin.startingKit().giveIfOwed(player);
+        }
+
+        /*
          * A late joiner starts at zero while everyone else has an event's worth of points, which
          * makes the shop unreachable for them on arrival. A small starting grant is not about
          * fairness on the leaderboard - it is so a new arrival can buy anything at all.

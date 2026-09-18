@@ -64,17 +64,22 @@ Two rules make that work:
 
 ## Balance
 
-> **Every number in `tiers.yml` is a first guess and is very likely wrong.**
+The tier curve and the shop prices are **costed, not placeheld**, and the working is written into
+the config files so it can be re-derived rather than poked at.
 
-ChunkBound runs on a **normal world**, not superflat. Terrain is the resource supply now, so
-RuinRun's scarcity assumptions do not carry over at all. This is the single biggest balance risk in
-the build.
+`tiers.yml` carries a gather-rate model — units per active player per minute — which yields ~8.6
+hours of gathering inside a 72-hour event. `shop.yml` carries the earn model: roughly 1,100 points
+for an engaged player over three days, with every price stated as a share of it.
 
-Do not tune it by editing forty numbers. Use the one lever:
+The dimension split is measured by **time, not unit count**, because one netherrack is 40/min and
+one diamond is 0.3/min. By time it runs 100% Overworld for three tiers and eases to 70%/68%.
+
+It is still a model, and a model meets reality at the test event. Do not tune it by editing forty
+numbers. Use the one lever:
 
 ```yaml
 # tiers.yml
-requirement_multiplier: 1.0    # 0.02 for a test event
+requirement_multiplier: 1.0    # 0.10 for a test event
 ```
 
 It scales every material amount in every tier. Halve it if the grind drags; double it if tiers fall

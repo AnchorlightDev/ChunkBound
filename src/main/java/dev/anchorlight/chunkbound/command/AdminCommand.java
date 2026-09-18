@@ -778,6 +778,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
             plugin.portal().reset();
             plugin.hubBuilding().reset();
             plugin.villages().reset();
+            plugin.startingKit().reset();
             plugin.gates().reset();
             plugin.clearStartedMarker();
             plugin.border().applyStartingBorder();

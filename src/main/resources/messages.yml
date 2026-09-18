@@ -22,6 +22,7 @@ event:
   closed_join: "<gray>The event is over. The border will not move again."
   death_penalty_armed: "<yellow>The grace period is over. Dying now costs <white><points></white> points."
   late_shop_open: "<gold>The Frontier is open. Whatever you have banked, spend it well."
+  starting_kit: "<gray>Take this - you will need a pickaxe before anything else."
 
   blood_moon_start: "<dark_red>A blood moon rises. <gray>It holds for <white><minutes></white> minutes."
   blood_moon_end: "<gray>The blood moon sets."

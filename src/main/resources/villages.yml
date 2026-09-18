@@ -57,8 +57,8 @@ complete_sound: "entity.villager.yes"
 # Keep it low. A shard should stay a thing you either have or do not.
 # ---------------------------------------------------------------------
 reward:
-  points: 25
-  shard_chance: 0.08
+  points: 30
+  shard_chance: 0.10
 
 # ---------------------------------------------------------------------
 # FETCH - bring a quantity back to the giver

@@ -19,8 +19,32 @@
 # expensive limited-stock gear.
 # ---------------------------------------------------------------------
 #
-# BALANCE PASS NEEDED: every price is a PLACEHOLDER, costed against
-# nothing. Do a pass before the event.
+# ---------------------------------------------------------------------
+# HOW THESE PRICES WERE SET
+#
+# Costed against what a player actually earns. An ENGAGED player on a
+# 3-day event with ~12 online takes home roughly 1,100 points:
+#
+#   contribution trickle  ~314    server goals           ~60
+#   tier payouts          ~225    timed challenges       ~50
+#   gate boss payouts     ~255    solo challenges        ~95
+#   village quests         ~60    join grant              40
+#
+# Everything below is priced as a share of that 1,100:
+#
+#   common crate      8    1%   a drip, buy without thinking
+#   reinforced       25    2%
+#   vault crate      90    8%   bank for it
+#   supply drop     120   11%
+#   Border Shard    400   36%   a real investment
+#   frontier gear   450   41%   one per event, and only three exist
+#
+# THE SHARD CHECK. A Vault Crate has a 12% shard chance, so a shard via
+# crates costs ~750 points of crates on average, against 400 to buy one
+# outright. Buying is deliberately the better deal - that is what keeps
+# the shop the DETERMINISTIC alternative to gambling, while crates stay
+# worth opening for everything else in them.
+# ---------------------------------------------------------------------
 # =====================================================================
 
 config-version: 1
@@ -29,7 +53,7 @@ purchase_sound: "entity.experience_orb.pickup"
 
 # Base shard price. Falls by tiers.yml shard_valve.price_multiplier
 # while the anti-deadlock valve is tripped.
-shard_price: 600
+shard_price: 400
 
 # ---------------------------------------------------------------------
 # THE FRONTIER SHOP
@@ -100,33 +124,33 @@ categories:
         name: "<white>Bread"
         material: BREAD
         amount: 16
-        price: 12
+        price: 10
       - id: torches
         name: "<white>Torches"
         material: TORCH
         amount: 32
-        price: 10
+        price: 8
       - id: iron
         name: "<white>Iron Ingot"
         material: IRON_INGOT
         amount: 8
-        price: 45
+        price: 30
       - id: coal
         name: "<white>Coal"
         material: COAL
         amount: 16
-        price: 18
+        price: 14
       - id: obsidian
         name: "<light_purple>Obsidian"
         material: OBSIDIAN
         amount: 4
-        price: 70
+        price: 55
         lore: ["<gray>For the portal you have not built yet."]
       - id: ender_pearls
         name: "<dark_aqua>Ender Pearls"
         material: ENDER_PEARL
         amount: 4
-        price: 90
+        price: 70
 
   crates:
     display_name: "<aqua>Crates"
@@ -163,7 +187,7 @@ categories:
       - id: border_shard
         name: "<light_purple>Border Shard"
         icon: AMETHYST_SHARD
-        price: 600
+        price: 400
         action: SHARD
         visible_when: shard_wanted
         lore:
@@ -172,7 +196,7 @@ categories:
       - id: supply_drop
         name: "<yellow>Call a Supply Drop"
         icon: FIREWORK_ROCKET
-        price: 140
+        price: 120
         action: SUPPLY_DROP
         lore: ["<gray>A crate, somewhere near you."]
 

@@ -20,6 +20,14 @@ That is it. Everything below is detail.
 
 ---
 
+## You start with a little
+
+One chunk might not have a tree in it, and without wood there is no pickaxe and no way to dig. So
+everyone gets a few logs, a crafting table and a couple of saplings on their first join. Plant the
+saplings — that is how you get more wood before the border opens.
+
+---
+
 ## Handing things in
 
 There is a barrel at spawn. That is the contribution post.

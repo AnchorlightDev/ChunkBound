@@ -29,6 +29,7 @@ import dev.anchorlight.chunkbound.village.VillageListener;
 import dev.anchorlight.chunkbound.village.VillageManager;
 import dev.anchorlight.chunkbound.world.HubBuilding;
 import dev.anchorlight.chunkbound.world.PortalDecision;
+import dev.anchorlight.chunkbound.world.StartingKit;
 import dev.anchorlight.chunkbound.world.StructureGuarantee;
 import dev.anchorlight.chunkbound.worldevent.WorldEventManager;
 import dev.anchorlight.stonelib.clock.EventClock;
@@ -92,6 +93,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
     private StructureGuarantee structures;
     private PortalDecision portal;
     private VillageManager villages;
+    private StartingKit startingKit;
     private ChallengeListener challengeListener;
 
     private BukkitTask upkeepTask;
@@ -155,6 +157,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         worldEvents.reload();
         portal = new PortalDecision(this, stateStore);
         villages = new VillageManager(this, stateStore);
+        startingKit = new StartingKit(this, stateStore);
         display = new DisplayManager(this);
         endgame = new EndgameManager(this);
 
@@ -167,6 +170,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         shop.load();
         portal.load();
         villages.load();
+        startingKit.load();
 
         registerListeners();
         registerCommands();
@@ -469,6 +473,10 @@ public final class ChunkBoundPlugin extends JavaPlugin {
 
     public VillageManager villages() {
         return villages;
+    }
+
+    public StartingKit startingKit() {
+        return startingKit;
     }
 
     public World overworld() {

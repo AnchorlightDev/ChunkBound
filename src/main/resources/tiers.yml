@@ -13,18 +13,15 @@
 # mine.
 #
 # ---------------------------------------------------------------------
-# BALANCE: READ THIS FIRST
+# BALANCE
 #
-# Every requirement below is a FIRST GUESS and is very likely wrong.
-# ChunkBound runs on a normal world, so terrain is the resource supply
-# and RuinRun's scarcity assumptions do not carry over at all.
+# The requirements below are COSTED, not guessed - see "how these
+# numbers were arrived at" further down for the model and the gather
+# rates behind them.
 #
-# Do not tune this by editing forty numbers. Use:
-#
-#   requirement_multiplier
-#
-# It scales every material amount in every tier. Halve it if the grind
-# drags; double it if tiers are falling in minutes.
+# They are still a model, and a model meets reality for the first time
+# at the test event. Do not tune by editing forty numbers; use
+# requirement_multiplier, which scales every amount at once.
 # ---------------------------------------------------------------------
 
 # NOTE: config-version drives StoneLib's versioned config migration. Do
@@ -34,16 +31,68 @@ config-version: 1
 # ---------------------------------------------------------------------
 # THE GLOBAL TUNING LEVER
 #
-#   1.0    the authored curve below
-#   0.02   a test event - several expansions inside an hour
+#   1.0    the costed curve below
+#   0.10   a test event - the first three tiers inside ~10 minutes
 #
-# RECOMMENDED FOR THE FIRST TEST EVENT: 0.02, and review the real curve
-# separately. Cycling the full loop three times to prove all three
-# stage-two variants work matters more than proving the grind length,
-# and the grind length is the one thing a one-hour test cannot tell you
-# anything useful about anyway.
+# RECOMMENDED FOR THE FIRST TEST EVENT: 0.10. Cycling the full loop
+# three times to prove all three stage-two variants work matters far
+# more than proving grind length, and a one-hour test cannot tell you
+# anything useful about grind length anyway.
 # ---------------------------------------------------------------------
 requirement_multiplier: 1.0
+
+# =====================================================================
+# HOW THESE NUMBERS WERE ARRIVED AT
+#
+# Not guessed. Costed against gather rates, then checked against the
+# event length. The model, so you can re-derive rather than poke:
+#
+#   Units a single ACTIVE player gathers per minute, normal world,
+#   mid-game gear, allowing for travel and interruptions:
+#
+#     cobblestone 25   stone 22    dirt 30    oak log 12   coal 6
+#     iron ingot   3   gold 1.5    diamond 0.3            iron block 0.33
+#     netherrack  40   quartz 4    blaze rod 1
+#     end stone   20   chorus fruit 3
+#
+#   Assumed FIVE players actively fetching for the bar at any time, out
+#   of roughly twelve online. Tier 1 assumes four, because a single
+#   chunk physically cannot hold more people usefully.
+#
+# That yields this curve, in minutes of gathering per tier:
+#
+#     first_light      5      the_wide          83
+#     first_footing   14      the_threshold    100
+#     the_reach       25      the_unbound      147
+#     deep_country    33
+#     the_long_walk   46      TOTAL          ~8.6 hours
+#     far_ground      66
+#
+# 8.6 hours of gathering inside a 72-hour event. The rest is stage-two
+# fights, travel, the Nether, dying, and sleeping.
+#
+# DIMENSION SPLIT, measured by TIME rather than by unit count - which
+# is the honest measure, since one netherrack is 40/min and one diamond
+# is 0.3/min:
+#
+#     tier            overworld   nether   end
+#     first 3              100%       0%    0%
+#     deep_country          90%      10%    0%
+#     the_long_walk         79%      21%    0%
+#     far_ground            74%      26%    0%
+#     the_wide              77%      23%    0%
+#     the_threshold         70%      27%    3%
+#     the_unbound           68%      24%    8%
+#
+# That is the 60-70% Overworld backbone the design asks for, reached by
+# easing down from 100% rather than starting there. Nobody is ever
+# forced through a portal: at worst a third of a late tier is Nether
+# work, and the rest of the server can still be useful in the Overworld.
+#
+# IF YOU CHANGE THE GATHER ASSUMPTIONS, change them here in the comment
+# too. A costed curve nobody can re-derive is just guessed numbers with
+# better handwriting.
+# =====================================================================
 
 # ---------------------------------------------------------------------
 # PAYOUT
@@ -114,174 +163,179 @@ stage_one_complete_sound: "ui.toast.challenge_complete"
 # =====================================================================
 tiers:
 
-  # ---- 1 chunk -> 3x3 chunks. Pure Overworld, deliberately small. ----
+  # ---- 1 chunk -> 3x3. ~5 min. -------------------------------------
+  # NO LOGS HERE, ON PURPOSE. At tier 1 the border is a single chunk,
+  # which may contain no trees at all. Asking for wood would make the
+  # first tier unfillable on a desert spawn. Both of these come out of
+  # the ground, which every chunk has.
   - id: first_light
     name: "First Light"
     diameter: 48
-    unlock_hint_progress: 0.05
+    unlock_hint_progress: 0.04
     stage_two: BOSS
     boss: chunk_warden
     requirement:
       overworld:
-        OAK_LOG: 64
-        COBBLESTONE: 128
-        DIRT: 64
+        COBBLESTONE: 384
+        DIRT: 128
 
-  # ---- 3x3 -> 5x5. Still Overworld; the first challenge tier. ----
+  # ---- 3x3 -> 5x5. ~14 min. Wood is safe now: 9 chunks. ------------
   - id: first_footing
     name: "First Footing"
     diameter: 80
-    unlock_hint_progress: 0.12
+    unlock_hint_progress: 0.10
     stage_two: CHALLENGE
     challenge: all_in_iron
     requirement:
       overworld:
-        COBBLESTONE: 256
-        OAK_LOG: 128
-        COAL: 64
-        WHEAT: 32
+        COBBLESTONE: 768
+        OAK_LOG: 256
+        COAL: 96
 
-  # ---- 5x5 -> 8x8. First shard tier. ----
+  # ---- 5x5 -> 8x8. ~25 min. First shard tier. ----------------------
   - id: the_reach
     name: "The Reach"
     diameter: 128
-    unlock_hint_progress: 0.20
+    unlock_hint_progress: 0.18
     stage_two: SHARD
     shards: 1
     requirement:
       overworld:
-        COBBLESTONE: 512
-        IRON_INGOT: 32
-        OAK_LOG: 192
-        COAL: 96
+        COBBLESTONE: 1280
+        OAK_LOG: 384
+        COAL: 160
+        IRON_INGOT: 48
 
-  # ---- 8x8 -> 12x12. Nether enters the mix if it has been reached. ----
+  # ---- 8x8 -> 12x12. ~33 min. Nether enters if reached. 90/10. -----
   - id: deep_country
     name: "Deep Country"
     diameter: 192
-    unlock_hint_progress: 0.30
+    unlock_hint_progress: 0.28
     scaling:
       mode: PER_PLAYER
-      per_player: 12      # 12% of the base per player...
+      per_player: 8       # 8% of the base per player...
       min_percent: 60     # ...clamped, so a quiet night is still doable
       max_percent: 200
     stage_two: BOSS
     boss: hollow_king
     requirement:
       overworld:
-        STONE: 512
-        IRON_INGOT: 64
-        OAK_LOG: 256
+        STONE: 1600
+        OAK_LOG: 512
+        IRON_INGOT: 96
       nether:
-        NETHERRACK: 256
+        NETHERRACK: 640
 
-  # ---- 12x12 -> 18x18. ----
+  # ---- 12x12 -> 18x18. ~46 min. 79/21. ----------------------------
   - id: the_long_walk
     name: "The Long Walk"
     diameter: 288
-    unlock_hint_progress: 0.42
+    unlock_hint_progress: 0.40
     scaling:
       mode: PER_PLAYER
-      per_player: 12
+      per_player: 8
       min_percent: 60
       max_percent: 200
     stage_two: CHALLENGE
     challenge: blood_moon_hunt
     requirement:
       overworld:
-        STONE: 768
-        IRON_INGOT: 96
-        GOLD_INGOT: 32
+        STONE: 2200
+        IRON_INGOT: 144
+        GOLD_INGOT: 48
       nether:
-        NETHERRACK: 384
-        QUARTZ: 64
+        NETHERRACK: 1000
+        QUARTZ: 96
 
-  # ---- 18x18 -> 27x27. ----
+  # ---- 18x18 -> 27x27. ~66 min. 74/26. ----------------------------
   - id: far_ground
     name: "Far Ground"
     diameter: 432
-    unlock_hint_progress: 0.55
+    unlock_hint_progress: 0.54
     scaling:
       mode: PER_PLAYER
-      per_player: 12
+      per_player: 8
       min_percent: 60
       max_percent: 200
     stage_two: SHARD
     shards: 1
     requirement:
       overworld:
-        STONE: 1024
-        IRON_INGOT: 128
-        GOLD_INGOT: 64
+        STONE: 2800
+        IRON_INGOT: 192
+        GOLD_INGOT: 80
       nether:
-        NETHERRACK: 512
-        QUARTZ: 96
+        NETHERRACK: 1400
+        QUARTZ: 144
         BLAZE_ROD: 16
 
-  # ---- 27x27 -> 40x40. ----
+  # ---- 27x27 -> 40x40. ~83 min. 77/23. ----------------------------
   - id: the_wide
     name: "The Wide"
     diameter: 640
     unlock_hint_progress: 0.68
     scaling:
       mode: PER_PLAYER
-      per_player: 12
+      per_player: 8
       min_percent: 60
       max_percent: 200
     stage_two: BOSS
     boss: the_deep_thing
     requirement:
       overworld:
-        STONE: 1536
-        IRON_INGOT: 192
-        DIAMOND: 16
+        STONE: 3400
+        IRON_INGOT: 256
+        DIAMOND: 24
       nether:
-        NETHERRACK: 640
-        QUARTZ: 128
+        NETHERRACK: 1800
+        QUARTZ: 192
 
-  # ---- 40x40 -> 60x60. The End slice appears, if it is reachable. ----
+  # ---- 40x40 -> 60x60. ~100 min. The End slice appears. 70/27/3. ---
   - id: the_threshold
     name: "The Threshold"
     diameter: 960
     unlock_hint_progress: 0.82
     scaling:
       mode: PER_PLAYER
-      per_player: 12
+      per_player: 8
       min_percent: 60
       max_percent: 200
     stage_two: SHARD
     shards: 2
     requirement:
       overworld:
-        STONE: 2048
-        IRON_INGOT: 256
-        DIAMOND: 32
+        STONE: 2600
+        IRON_INGOT: 288
+        DIAMOND: 40
       nether:
-        QUARTZ: 192
+        NETHERRACK: 1600
+        QUARTZ: 256
         BLAZE_ROD: 32
       end:
-        END_STONE: 128
+        END_STONE: 320
 
-  # ---- 60x60 -> 90x90. The last tier, and the last fight. ----
+  # ---- 60x60 -> 90x90. ~147 min. The last tier and the last fight. -
+  # ---- 68/24/8.
   - id: the_unbound
     name: "The Unbound"
     diameter: 1440
     unlock_hint_progress: 0.95
     scaling:
       mode: PER_PLAYER
-      per_player: 12
+      per_player: 8
       min_percent: 60
       max_percent: 200
     stage_two: BOSS
     boss: the_unbound_warden
     requirement:
       overworld:
-        STONE: 2560
+        STONE: 3000
         DIAMOND: 64
-        IRON_BLOCK: 32
+        IRON_BLOCK: 48
       nether:
-        QUARTZ: 256
+        NETHERRACK: 2000
+        QUARTZ: 320
         BLAZE_ROD: 48
       end:
-        END_STONE: 256
-        CHORUS_FRUIT: 64
+        END_STONE: 560
+        CHORUS_FRUIT: 96

@@ -81,22 +81,51 @@ starting_diameter: 48
 
 | Value | Use |
 |---|---|
-| `1.0` | The authored curve |
-| `0.02` | **A test event** — several expansions inside an hour |
+| `1.0` | The costed curve (~8.6 h of gathering over 3 days) |
+| `0.10` | **A test event** — the first three tiers inside ~10 minutes |
 
-**Recommended for the first test: `0.02`.** Cycling the full loop three times to prove all three
+**Recommended for the first test: `0.10`.** Cycling the full loop three times to prove all three
 stage-two variants work matters far more than proving grind length, and a one-hour test cannot tell
 you anything useful about grind length anyway.
 
 This one number scales every material amount in every tier. Use it instead of editing forty numbers.
 
-### 2.4 Prices
+### 2.4 Prices and the curve — costed, not guessed
 
-Every price in `shop.yml` and `crates.yml` is a placeholder costed against nothing, and every
-requirement in `tiers.yml` is a first guess. ChunkBound runs on a **normal world** — terrain is the
-resource supply, so RuinRun's scarcity numbers do not carry over at all.
+Both are now derived rather than placeheld, and the working is written into the config files so you
+can re-derive rather than poke:
 
-Assume the first numbers are wrong. This is the biggest balance risk in the build.
+- **`tiers.yml`** carries the gather-rate model (units per active player per minute) and the
+  resulting per-tier minutes. The ladder totals ~**8.6 hours of gathering inside a 72-hour event**,
+  with the rest going to stage-two fights, travel and sleep.
+- **`shop.yml`** carries the earn model. An engaged player takes home roughly **1,100 points** over
+  three days, and every price is a stated share of that.
+
+The dimension split is measured by **time, not unit count** — one netherrack is 40/min and one
+diamond is 0.3/min, so unit share badly overstates how much Nether work a tier really is. By time
+it runs 100% Overworld for the first three tiers, easing to 70%/68% at the end.
+
+It is still a model, and a model meets reality at the test event. Use `requirement_multiplier`
+rather than editing forty numbers.
+
+### 2.4a The one-chunk softlock — do not disable the starting kit
+
+The event opens inside a single chunk, and a 16x16 chunk can contain **no trees**. On a normal
+world that is not an inconvenience, it is a hard stop:
+
+```
+no tree -> no wood -> no crafting table -> no pickaxe -> no cobblestone
+```
+
+Every route out of tier 1 runs through a pickaxe. Deserts and badlands guarantee a treeless chunk;
+other biomes manage it by chance.
+
+Two things handle this, and both matter:
+
+- **`config.yml` → `starting_kit`** gives every player logs, a crafting table and saplings on their
+  first join, once ever. A misconfigured or empty kit falls back to a working minimum rather than
+  to nothing.
+- **Tier 1 asks for no wood.** Cobblestone and dirt only, both of which come out of the ground.
 
 ### 2.5 The End route
 

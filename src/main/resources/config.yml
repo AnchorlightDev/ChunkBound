@@ -46,7 +46,7 @@ points:
   # worth of points, which makes the shop unreachable on arrival. This
   # is not about the leaderboard - it is so a new arrival can buy
   # anything at all.
-  join_grant: 25
+  join_grant: 40
 
   death_penalty:
     # A fraction, so it stretches: the first third of the run is free.
@@ -67,6 +67,34 @@ endgame:
 event:
   start_sound: "ui.toast.challenge_complete"
   end_sound: "entity.ender_dragon.death"
+
+# ---------------------------------------------------------------------
+# STARTING KIT
+#
+# >>> DO NOT DISABLE THIS WITHOUT READING THIS NOTE. <<<
+#
+# The event starts inside a single 16x16 chunk. A chunk that size can
+# easily contain NO TREES - and on a normal world that is a hard
+# softlock, not an inconvenience:
+#
+#   no tree -> no wood -> no crafting table -> no pickaxe -> no stone
+#
+# Every route out of the first tier runs through a pickaxe, so a
+# treeless starting chunk means the border can never move. Deserts and
+# badlands guarantee it; plenty of other biomes manage it by chance.
+#
+# This is the minimum that makes the opening POSSIBLE, not comfortable.
+# It is deliberately not a head start - the saplings matter more than
+# the logs, because they are how players get wood after the first
+# crafting table.
+# ---------------------------------------------------------------------
+starting_kit:
+  enabled: true
+  items:
+    - { material: OAK_LOG, amount: 8 }
+    - { material: CRAFTING_TABLE, amount: 1 }
+    - { material: OAK_SAPLING, amount: 2 }
+    - { material: BREAD, amount: 8 }
 
 # ---------------------------------------------------------------------
 # THE HUB

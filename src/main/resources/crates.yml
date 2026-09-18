@@ -11,7 +11,10 @@
 # valve trips - neither of which a static weighted table can express.
 # They are a separate roll: see shard_chance below.
 #
-# BALANCE PASS NEEDED: every cost is a placeholder.
+# COSTED. An engaged player earns ~1,100 points over a 3-day event, so
+# a common crate is ~1% of that and a Vault is ~8% - cheap enough to
+# open on sight, dear enough to think about. See shop.yml for the full
+# economy and the shard maths.
 # =====================================================================
 
 config-version: 1
@@ -40,7 +43,7 @@ tiers:
     rolls: 4
     sound: "entity.player.levelup"
     # A thin chance, so shards are mostly a Vault Crate story.
-    shard_chance: 0.01
+    shard_chance: 0.02
     loot:
       - { material: IRON_INGOT, min: 3, max: 8, weight: 20 }
       - { material: GOLD_INGOT, min: 2, max: 6, weight: 14 }
@@ -58,7 +61,7 @@ tiers:
     sound: "ui.toast.challenge_complete"
     # The main crate route to a shard. Multiplied while the valve is
     # tripped, and clamped at 1.0 so it can never become a certainty.
-    shard_chance: 0.06
+    shard_chance: 0.12
     loot:
       - { material: DIAMOND, min: 2, max: 4, weight: 30 }
       - { material: DIAMOND_BLOCK, min: 1, max: 1, weight: 6 }

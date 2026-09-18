@@ -56,10 +56,10 @@ every phase boundary wrong with nothing downstream able to tell.
    the vanilla border overlay renders poorly. The plugin warns rather than clamping, on purpose —
    but nobody has looked at it yet. If it reads as broken rather than dramatic, raise
    `minimum_diameter` and `starting_diameter` to 48.
-3. **Decide the tier curve.** `tiers.yml` → `requirement_multiplier`. Use `0.02` for a test event
-   so several expansions cycle inside an hour; review the real curve separately.
-4. **Price pass.** Every price in `shop.yml` and `crates.yml` is a placeholder costed against
-   nothing.
+3. **Decide the tier curve.** `tiers.yml` → `requirement_multiplier`. Use `0.10` for a test event
+   so the first three tiers cycle in ~10 minutes; the costed curve is `1.0`.
+4. **Check the kit is on.** `config.yml` → `starting_kit`. Without it, a treeless starting chunk
+   means no pickaxe and the first tier can never be filled.
 5. **Check the End route.** `/chunkbound portal info`. The stronghold search runs once on first
    live start and can hang the server for a few seconds.
 
