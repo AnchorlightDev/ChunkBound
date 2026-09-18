@@ -1,0 +1,174 @@
+# =====================================================================
+# ChunkBound - bosses
+#
+# No boss-plugin dependency. Each boss is one or more vanilla base mobs
+# with cranked attributes, composed abilities on a timer, and a bossbar.
+#
+# COMPOSED, NOT CODED. RuinRun keys behaviour off a hard-coded kind per
+# boss, so a new boss is a code change. Here the members, abilities and
+# auras are all named in config, so a new gate boss is a config entry.
+#
+#   abilities  SUMMON_GUARDS | HEAL_WHILE_GUARDED | PULL_PLAYERS
+#              RETARGET | BLIND_NEARBY | SHOCKWAVE
+#   auras      FAMINE (hunger+weakness) | DEEP (mining fatigue)
+#              DREAD (slowness)
+#
+# shared_pool: true makes a pack share one health pool, so damage to
+# any member counts against all of them.
+# =====================================================================
+
+config-version: 1
+
+# ---------------------------------------------------------------------
+# PURSUIT
+#
+# A gate boss standing still in an empty field is a stalled event, so
+# bosses hunt. Target selection is WEIGHTED by gear rather than picking
+# the nearest or the best - weighted so the same player is not hounded
+# for a whole fight, and by gear so it does not farm the least equipped
+# person on the server.
+# ---------------------------------------------------------------------
+pursuit:
+  enabled: true
+  engagement_range: 24.0
+  no_engagement_seconds: 15
+  walk_speed_multiplier: 1.1
+  teleport_distance: 200.0
+  gear_weight_exponent: 2.0
+
+# ---------------------------------------------------------------------
+# DEADLOCK VALVE
+#
+# The gate is a hard dependency, so a boss that cannot be killed stops
+# the event. Past the soft timer the fight quietly turns: the boss
+# deals a little less and takes a little more, capped so it never
+# becomes trivial. Nothing is announced - it should feel like the fight
+# is turning, not like a switch was flipped.
+# ---------------------------------------------------------------------
+deadlock:
+  enabled: true
+  soft_timer_seconds: 2400
+  step_per_tick: 0.002
+  min_damage_output: 0.6
+  max_vulnerability: 1.5
+  payout_bonus_per_minute: 0.05
+  payout_multiplier_cap: 2.0
+
+tracker:
+  enabled: true
+  refresh_ticks: 8
+
+# ---------------------------------------------------------------------
+# ANTI-CHEESE DEFAULTS
+#
+# Players will pillar up, box themselves in, or dig a trench and trap
+# the boss. No single layer covers all of that, so all five are on.
+# ---------------------------------------------------------------------
+anti_cheese_defaults:
+  no_build_bubble:
+    enabled: true
+    radius: 20.0
+  anti_camp:
+    enabled: true
+    height_above_ground: 5.0
+    seconds: 4
+  ranged_fallback:
+    enabled: true
+    after_seconds: 10
+  stuck_check:
+    enabled: true
+    seconds: 10
+    min_movement: 2.0
+  leash:
+    enabled: true
+    distance: 80.0
+
+# =====================================================================
+bosses:
+
+  # Tier 1. Deliberately modest - it is the first thing anyone fights,
+  # inside a 48-diameter ring, probably in iron at best.
+  chunk_warden:
+    display_name: "<gray>The Chunk Warden</gray>"
+    mob: ZOMBIE
+    health: 150
+    damage: 6
+    speed_multiplier: 1.05
+    knockback_resistance: 0.5
+    ability_interval_ticks: 500
+    abilities: [RETARGET]
+    bossbar_radius: 64
+    payout: 20
+    killer_bonus: 5
+    spawn_sound: "entity.wither.spawn"
+
+  # Tier 4. Guards that heal it - the guards have to go first.
+  hollow_king:
+    display_name: "<dark_gray>The Hollow King</dark_gray>"
+    mob: WITHER_SKELETON
+    health: 420
+    damage: 11
+    speed_multiplier: 1.05
+    knockback_resistance: 0.7
+    ability_interval_ticks: 400
+    abilities: [SUMMON_GUARDS, HEAL_WHILE_GUARDED, RETARGET]
+    auras: [DREAD]
+    aura_radius: 10.0
+    aura_amplifier: 0
+    max_guards: 8
+    guards_per_summon: 4
+    guard_ring_radius: 4.0
+    heal_per_interval: 20.0
+    bossbar_radius: 72
+    payout: 45
+    killer_bonus: 10
+    rally_on_spawn: true
+
+  # Tier 7. Does not move - it drags you to IT. Pursuit is disabled
+  # per-boss because it would be meaningless.
+  the_deep_thing:
+    display_name: "<dark_aqua>The Deep Thing</dark_aqua>"
+    mob: WARDEN
+    health: 700
+    damage: 16
+    speed_multiplier: 0.6
+    knockback_resistance: 1.0
+    ability_interval_ticks: 300
+    abilities: [PULL_PLAYERS, BLIND_NEARBY]
+    auras: [DEEP]
+    aura_radius: 16.0
+    aura_amplifier: 2
+    pull_radius: 20.0
+    pull_strength: 0.9
+    blind_seconds: 4
+    pursuit:
+      enabled: false
+    bossbar_radius: 80
+    payout: 70
+    killer_bonus: 15
+    rally_on_spawn: true
+
+  # Tier 9, the last fight. A pack sharing one health pool: killing one
+  # enrages the rest rather than thinning them.
+  the_unbound_warden:
+    display_name: "<red>The Unbound</red>"
+    members: [RAVAGER, RAVAGER, EVOKER]
+    shared_pool: true
+    health: 400
+    damage: 14
+    speed_multiplier: 1.1
+    knockback_resistance: 0.8
+    ability_interval_ticks: 280
+    abilities: [RETARGET, SHOCKWAVE, SUMMON_GUARDS]
+    auras: [FAMINE]
+    aura_radius: 14.0
+    aura_amplifier: 1
+    max_guards: 10
+    guards_per_summon: 5
+    shockwave_radius: 6.0
+    shockwave_strength: 1.1
+    speed_boost_per_death: 1.25
+    bossbar_radius: 90
+    payout: 120
+    killer_bonus: 25
+    rally_on_spawn: true

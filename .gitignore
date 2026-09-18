@@ -1,0 +1,32 @@
+# Build output
+target/
+build/
+out/
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+nbproject/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local server / test runs
+run/
+server/
+logs/
+*.log
+
+# Local overrides
+.env
+*.local.yml

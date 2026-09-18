@@ -1,0 +1,336 @@
+package dev.anchorlight.chunkbound.border;
+
+import dev.anchorlight.chunkbound.ChunkBoundPlugin;
+import dev.anchorlight.chunkbound.tier.Tier;
+import dev.anchorlight.chunkbound.tier.TierLadder;
+import dev.anchorlight.stonelib.message.MiniMessages;
+import dev.anchorlight.stonelib.sound.Sounds;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.WorldBorder;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Owns the vanilla world border.
+ *
+ * <p>Expansions are <strong>queued</strong>. A second {@code setSize} landing mid-animation
+ * overrides the first and the ring visibly snaps instead of gliding, so the next one is held until
+ * the current animation finishes. Because the border now moves only on tier completion, this
+ * matters less than it did in RuinRun - but two tiers completing close together is exactly the
+ * moment the event is at its most dramatic, and a snapped ring there is the most visible possible
+ * place to get it wrong.
+ *
+ * <h2>Two deliberate departures from RuinRun</h2>
+ *
+ * <p><strong>The minimum diameter is configurable and defaults low.</strong> RuinRun hard-codes
+ * {@code MIN_DIAMETER = 48} because border rendering degrades badly below it, and silently clamps
+ * anything smaller. ChunkBound starts at a single chunk, so a silent clamp would quietly turn the
+ * premise of the event into a lie. The floor is config-driven, defaults to 16, and a diameter below
+ * the rendering threshold is warned about once at startup rather than corrected behind your back.
+ * <em>This needs to be looked at in game before the event</em> - the warning tells you it may look
+ * wrong, not that it does.
+ *
+ * <p><strong>There is no purchased expansion.</strong> RuinRun sells one. Here the tier pipeline is
+ * the entire game, so an entry that buys past it is not a shortcut but a bypass: if one large
+ * balance can skip a tier, nobody else has a reason to push the shared bar. Dropped rather than
+ * capped.
+ */
+public final class BorderManager {
+
+    /**
+     * Below this the vanilla border overlay renders poorly - the warning shader and the ring
+     * itself misbehave at very small sizes. Not a clamp, just the threshold for warning.
+     */
+    private static final double RENDERING_THRESHOLD = 48.0;
+
+    /** A hard floor, only to stop a zero or negative diameter reaching the server. */
+    private static final double ABSOLUTE_MIN = 1.0;
+
+    private final ChunkBoundPlugin plugin;
+    private final Deque<Double> queue = new ArrayDeque<>();
+    private final Deque<String> pendingReasons = new ArrayDeque<>();
+
+    private BukkitTask animationTask;
+    private double animatingTo = -1;
+    private boolean collapsing;
+    private boolean warnedAboutRendering;
+
+    public BorderManager(ChunkBoundPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    private World world() {
+        String name = plugin.configs().main().getString("worlds.overworld", "world");
+        World world = Bukkit.getWorld(name);
+        if (world == null) {
+            plugin.getLogger().severe("Overworld '" + name + "' not found - border operations skipped.");
+        }
+        return world;
+    }
+
+    /** The configured floor. Defaults to one chunk, because that is the premise of the event. */
+    private double minimumDiameter() {
+        return Math.max(ABSOLUTE_MIN,
+                plugin.configs().border().getDouble("minimum_diameter", 16.0));
+    }
+
+    /**
+     * Applies the floor, and warns once if the result is small enough to render poorly.
+     *
+     * <p>Unlike RuinRun's equivalent this does not quietly raise a small border to 48. A one-chunk
+     * start that silently became a three-chunk start would be a lie told by the plugin about its
+     * own headline mechanic.
+     */
+    private double clamp(double diameter) {
+        double floor = minimumDiameter();
+        double result = Math.max(floor, diameter);
+        if (result < RENDERING_THRESHOLD && !warnedAboutRendering) {
+            warnedAboutRendering = true;
+            plugin.getLogger().warning("Border diameter " + result + " is below " + RENDERING_THRESHOLD
+                    + ", where the vanilla border overlay renders poorly. This is ALLOWED on"
+                    + " purpose - ChunkBound starts at one chunk. Check how it actually looks in"
+                    + " game before the event, and raise border.minimum_diameter if it is bad.");
+        }
+        if (diameter < floor) {
+            plugin.getLogger().warning("Border diameter " + diameter + " is below the configured"
+                    + " minimum " + floor + " - raised. Lower border.minimum_diameter if this"
+                    + " was intended.");
+        }
+        return result;
+    }
+
+    // ------------------------------------------------------------- lifecycle
+
+    /**
+     * Applies the starting border. The border lives in {@code level.dat} and survives restarts, so
+     * this runs only on a fresh event start or an explicit staff reset - never on every boot.
+     */
+    public void applyStartingBorder() {
+        World world = world();
+        if (world == null) {
+            return;
+        }
+        WorldBorder border = world.getWorldBorder();
+        Location hub = plugin.hubLocation();
+        border.setCenter(hub == null ? world.getSpawnLocation() : hub);
+        border.setSize(clamp(plugin.configs().border().getDouble("starting_diameter", 16.0)));
+        border.setWarningDistance(plugin.configs().border().getInt("warning_distance", 4));
+        border.setDamageAmount(plugin.configs().border().getDouble("damage_amount", 0.5));
+        border.setDamageBuffer(plugin.configs().border().getDouble("damage_buffer", 2.0));
+        queue.clear();
+        pendingReasons.clear();
+        collapsing = false;
+        plugin.getLogger().info("Border reset to diameter " + border.getSize()
+                + " centred on " + describe(border.getCenter()) + ".");
+    }
+
+    /** The held pre-event state: tier 0, so the world is not sitting at a late diameter. */
+    public void applyPreEventBorder() {
+        World world = world();
+        if (world == null) {
+            return;
+        }
+        double starting = clamp(plugin.configs().border().getDouble("starting_diameter", 16.0));
+        WorldBorder border = world.getWorldBorder();
+        Location hub = plugin.hubLocation();
+        border.setCenter(hub == null ? world.getSpawnLocation() : hub);
+        if (Math.abs(border.getSize() - starting) > 0.5) {
+            border.setSize(starting);
+            plugin.getLogger().info("Pre-event hold: border pinned to tier 0 (" + starting + ").");
+        }
+    }
+
+    /**
+     * Startup fast-forward.
+     *
+     * <p>The border normally survives a restart intact in {@code level.dat}. If it has drifted
+     * below what the opened tiers entitle players to, it is restored without animation or
+     * announcement - this is a correction, not an expansion.
+     */
+    public void restoreForOpenedTiers(Set<Integer> openedTiers, TierLadder ladder) {
+        World world = world();
+        if (world == null || openedTiers.isEmpty()) {
+            return;
+        }
+        double entitled = 0;
+        for (int index : openedTiers) {
+            Tier tier = ladder.at(index);
+            if (tier != null) {
+                entitled = Math.max(entitled, tier.diameter());
+            }
+        }
+        if (entitled <= 0) {
+            return;
+        }
+        double target = clamp(entitled);
+        if (world.getWorldBorder().getSize() >= target - 0.5) {
+            return;
+        }
+        world.getWorldBorder().setSize(target);
+        plugin.getLogger().info("Fast-forward: border restored to " + Math.round(target)
+                + " for " + openedTiers.size() + " opened tier(s), silently.");
+    }
+
+    // ------------------------------------------------------------------ reads
+
+    public double currentDiameter() {
+        World world = world();
+        return world == null ? 0 : world.getWorldBorder().getSize();
+    }
+
+    public boolean expanding() {
+        return animationTask != null;
+    }
+
+    public double animatingTo() {
+        return animatingTo;
+    }
+
+    public boolean collapsing() {
+        return collapsing;
+    }
+
+    // -------------------------------------------------------------- expansion
+
+    public void enqueue(double diameter, String reason) {
+        if (collapsing) {
+            plugin.getLogger().info("Ignoring border expansion to " + diameter
+                    + " - the endgame collapse has started and the ring only closes from here.");
+            return;
+        }
+        double target = clamp(diameter);
+        if (!expanding() && target <= currentDiameter()) {
+            plugin.getLogger().info("Ignoring border expansion to " + target
+                    + " - the border is already at least that wide.");
+            return;
+        }
+        queue.addLast(target);
+        pendingReasons.addLast(reason == null ? "" : reason);
+        drain();
+    }
+
+    private void drain() {
+        if (expanding() || queue.isEmpty()) {
+            return;
+        }
+        World world = world();
+        if (world == null) {
+            queue.clear();
+            pendingReasons.clear();
+            return;
+        }
+        double target = queue.pollFirst();
+        String reason = pendingReasons.isEmpty() ? "" : pendingReasons.pollFirst();
+        int seconds = Math.max(1, plugin.configs().border().getInt("expansion_seconds", 45));
+        animatingTo = target;
+
+        announce(target, reason);
+        world.getWorldBorder().setSize(target, TimeUnit.SECONDS, seconds);
+
+        animationTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            animationTask = null;
+            animatingTo = -1;
+            drain();
+        }, seconds * 20L + 20L);
+    }
+
+    private void announce(double target, String reason) {
+        var messages = plugin.messages();
+        Title title = Title.title(
+                MiniMessages.parse(messages.raw("border.expansion_title")),
+                MiniMessages.parse(messages.raw("border.expansion_subtitle"),
+                        "diameter", (long) target, "tier", reason),
+                Title.Times.times(Duration.ofMillis(500), Duration.ofSeconds(3), Duration.ofMillis(750)));
+
+        for (var player : Bukkit.getOnlinePlayers()) {
+            player.showTitle(title);
+        }
+        Sounds.toAll(plugin.configs().border().getString("expansion_sound",
+                "entity.ender_dragon.growl"), 1.0f, 1.0f);
+        messages.sendNamed(Bukkit.getServer(), "border.expansion_broadcast",
+                "diameter", (long) target, "tier", reason);
+
+        if (plugin.configs().border().getBoolean("rally_on_expansion", true)) {
+            Location hub = plugin.hubLocation();
+            if (hub != null) {
+                plugin.rallyPoint().pullAll(hub, "border expansion");
+            }
+        }
+    }
+
+    /** Staff override. Still animated, so the ring does not snap. */
+    public void manualSet(double diameter, int seconds) {
+        World world = world();
+        if (world == null) {
+            return;
+        }
+        double target = clamp(diameter);
+        if (seconds <= 0) {
+            world.getWorldBorder().setSize(target);
+            return;
+        }
+        world.getWorldBorder().setSize(target, TimeUnit.SECONDS, seconds);
+    }
+
+    // ---------------------------------------------------------------- endgame
+
+    /**
+     * The border contracts over the final stretch instead of expanding, pushing everyone toward the
+     * hub for a closing moment.
+     *
+     * <p>One smooth vanilla interpolation over the whole remaining window rather than a series of
+     * jumps, so being caught outside is a warning rather than a death sentence.
+     */
+    public void beginCollapse(long seconds) {
+        World world = world();
+        if (world == null) {
+            return;
+        }
+        cancelAnimation();
+        queue.clear();
+        pendingReasons.clear();
+
+        double target = clamp(plugin.configs().border().getDouble("endgame.closing_diameter", 96.0));
+        double current = currentDiameter();
+        if (target >= current) {
+            plugin.getLogger().warning("endgame.closing_diameter (" + target
+                    + ") is not smaller than the current border (" + Math.round(current)
+                    + ") - nothing to collapse.");
+            return;
+        }
+        collapsing = true;
+        long span = Math.max(1, seconds);
+        world.getWorldBorder().setSize(target, TimeUnit.SECONDS, span);
+        plugin.getLogger().info("Border collapse started: " + Math.round(current) + " -> "
+                + Math.round(target) + " over " + span + "s.");
+    }
+
+    private void cancelAnimation() {
+        if (animationTask != null) {
+            animationTask.cancel();
+            animationTask = null;
+        }
+        animatingTo = -1;
+    }
+
+    public void shutdown() {
+        cancelAnimation();
+        queue.clear();
+        pendingReasons.clear();
+    }
+
+    private static String describe(Location location) {
+        if (location == null) {
+            return "unknown";
+        }
+        return location.getBlockX() + ", " + location.getBlockY() + ", " + location.getBlockZ();
+    }
+}

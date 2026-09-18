@@ -1,0 +1,69 @@
+# =====================================================================
+# ChunkBound - the world border
+#
+# The border is the spine of the event. It moves ONLY on tier
+# completion - there is no per-sale creep and nothing in the shop can
+# buy past it. See tiers.yml for the ladder itself.
+# =====================================================================
+
+config-version: 1
+
+# ---------------------------------------------------------------------
+# THE ONE-CHUNK START
+#
+# 16 is one chunk, which is the premise of the event.
+#
+# READ THIS: below about 48, the vanilla border overlay renders poorly
+# - the warning shader and the ring itself misbehave at very small
+# sizes. RuinRun hard-clamps to 48 for exactly this reason.
+#
+# ChunkBound does NOT silently clamp, because a one-chunk start that
+# quietly became a three-chunk start would be the plugin lying about
+# its own headline mechanic. Instead it warns once in the console and
+# does as it is told.
+#
+# >>> LOOK AT THIS IN GAME BEFORE THE EVENT. <<<
+# If a 16-diameter border looks broken rather than dramatic, raise
+# minimum_diameter to 48 and raise starting_diameter to match. The
+# warning tells you it MIGHT look wrong, not that it does.
+# ---------------------------------------------------------------------
+starting_diameter: 16
+minimum_diameter: 16
+
+warning_distance: 4
+damage_amount: 0.5
+damage_buffer: 2.0
+
+# How long a tier expansion takes to animate. Expansions are queued, so
+# two tiers completing close together glide one after the other rather
+# than the second overriding the first and making the ring snap.
+expansion_seconds: 45
+expansion_sound: "entity.ender_dragon.growl"
+
+# Pull everyone in to see the ring move, if RallyPoint is present.
+rally_on_expansion: true
+
+# ---------------------------------------------------------------------
+# STAGE TWO
+# ---------------------------------------------------------------------
+gate:
+  # A pause between "stage one is done" and the boss actually turning
+  # up, so the broadcast lands first.
+  boss_delay_seconds: 20
+  boss_min_distance_from_hub: 40.0
+
+  warning_sound: "entity.ender_dragon.growl"
+  challenge_sound: "block.beacon.activate"
+  shard_sound: "block.amethyst_block.chime"
+
+# ---------------------------------------------------------------------
+# THE COLLAPSE
+#
+# Over the final stretch the border contracts instead of expanding,
+# pushing everyone toward the hub for a closing moment. One smooth
+# interpolation over the whole window rather than a series of jumps, so
+# being caught outside is a warning rather than a death sentence.
+# ---------------------------------------------------------------------
+endgame:
+  collapse_before_end_seconds: 3600
+  closing_diameter: 96

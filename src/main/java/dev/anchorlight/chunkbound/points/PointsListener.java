@@ -1,0 +1,66 @@
+package dev.anchorlight.chunkbound.points;
+
+import dev.anchorlight.chunkbound.ChunkBoundPlugin;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+
+/** Tracking who is playing, the join grant, and the death penalty. */
+public final class PointsListener implements Listener {
+
+    private final ChunkBoundPlugin plugin;
+
+    public PointsListener(ChunkBoundPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        boolean firstTime = !plugin.points().known(player.getUniqueId());
+        plugin.points().track(player.getUniqueId(), player.getName());
+
+        /*
+         * A late joiner starts at zero while everyone else has an event's worth of points, which
+         * makes the shop unreachable for them on arrival. A small starting grant is not about
+         * fairness on the leaderboard - it is so a new arrival can buy anything at all.
+         */
+        if (firstTime && plugin.schedule().live()) {
+            int grant = plugin.configs().main().getInt("points.join_grant", 0);
+            if (grant > 0) {
+                plugin.points().add(player.getUniqueId(), grant);
+                plugin.messages().sendNamed(player, "points.join_grant",
+                        "points", grant, "balance", plugin.points().balance(player.getUniqueId()));
+            }
+        }
+        plugin.display().addPlayer(player);
+
+        if (plugin.schedule().preEvent()) {
+            plugin.messages().sendNamed(player, "event.pre_event_join",
+                    "start", plugin.clock().formatted(plugin.clock().start()));
+        } else if (plugin.schedule().finished()) {
+            plugin.messages().sendNamed(player, "event.closed_join");
+        }
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        plugin.display().removePlayer(event.getPlayer());
+        plugin.bars().forget(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onDeath(PlayerDeathEvent event) {
+        Player player = event.getEntity();
+        int lost = plugin.points().recordDeath(player.getUniqueId());
+        if (lost > 0) {
+            plugin.messages().sendNamed(player, "points.death_penalty",
+                    "points", lost, "balance", plugin.points().balance(player.getUniqueId()));
+        } else if (plugin.schedule().live()) {
+            plugin.messages().sendNamed(player, "points.death_free");
+        }
+    }
+}

@@ -1,0 +1,228 @@
+# ChunkBound — Player Guide
+
+You start in one chunk. Sixteen blocks by sixteen blocks, and a wall you cannot cross.
+
+Everything past that wall has to be earned, and it has to be earned *together*. There is no way to
+buy your way out, no way to sneak past, and nothing one person can do alone that opens it. The
+border is the whole game.
+
+---
+
+## The short version
+
+1. Go and get materials.
+2. Hand them in at the **contribution post** at spawn.
+3. When the bar fills, something happens — a boss, a challenge, or a shard is demanded.
+4. Survive that, and the wall moves.
+5. Repeat, all the way out to the dragon.
+
+That is it. Everything below is detail.
+
+---
+
+## Handing things in
+
+There is a barrel at spawn. That is the contribution post.
+
+**Right-click it holding something** and it takes what the current tier wants from that stack.
+**Right-click it empty-handed** and it takes everything useful you are carrying, all at once.
+
+If you would rather not walk back:
+
+```
+/contribute            what this tier wants, and how far along it is
+/contribute all        hand in everything useful from your inventory
+/contribute oak_log    hand in a specific material
+/contribute oak_log 64 hand in a specific amount
+```
+
+Three things worth knowing:
+
+- **It only takes what is still needed.** If the tier wants twelve more cobblestone and you hand
+  over a stack of sixty-four, it takes twelve and gives you back the rest. You cannot waste
+  materials by over-delivering.
+- **It tells you where the tier is now.** Every hand-in confirms what was taken and how full the
+  bar is. The border does not move until the tier finishes, so this message is how you know your
+  trip mattered.
+- **It is tracked per person.** When the tier completes, the reward pool is split between everyone
+  who contributed, in proportion to how much they gave. Everyone online also gets a smaller flat
+  bonus, because it was a server-wide effort.
+
+You also earn a small trickle of points per unit handed in, so a long grind tier is not dead time
+for you personally.
+
+---
+
+## What each tier wants
+
+It changes every tier, and it is always a mix.
+
+Most of it — around two thirds — is **Overworld** material. Stone, logs, iron, the things everybody
+has access to. That is deliberate: you should never *have* to go to the Nether to be useful.
+
+The rest is **Nether**, and late on, a little **End**. Those are accelerants for people who have
+pushed ahead. If nobody has lit a Nether portal yet, tiers simply will not ask for netherrack —
+the requirement is decided when the tier starts and it only ever includes places the server has
+actually been.
+
+**Once a tier starts, its requirement is fixed.** It will not grow because more people logged in,
+and it will not change shape halfway through. What you see when the tier opens is what it will
+take.
+
+`/contribute` lists every line with its own little progress bar, so you can see what is lagging and
+go get that.
+
+---
+
+## When the bar fills
+
+Stage one is the grind. Stage two is the part that actually opens the wall, and it is one of three
+things. Which one is set per tier in advance — it is not random, and you can see which is coming
+with `/contribute` or on the sidebar.
+
+### A gate boss
+
+Something turns up. It is not a normal mob: it has far more health, it hits harder, and it has
+abilities on a timer — summoning guards, dragging you in, blinding you, throwing you off it.
+
+**It hunts.** If nobody is fighting it, it comes looking, and over a long enough distance it
+teleports (telegraphed, with smoke and a sound, so you get a moment). It picks whoever looks best
+equipped rather than whoever is nearest, so being the person in diamond makes you the target.
+
+While a gate boss is alive your action bar shows how far away it is and which direction — you
+should never be wandering around looking for it.
+
+**You cannot cheese it.** Pillaring up pulls you back down. Boxing it in makes it teleport out or
+eat the walls. Hiding where it cannot path makes it start throwing fireballs. You cannot place
+blocks near it at all.
+
+If a fight drags on far past where it should, the boss quietly starts giving ground. Nothing is
+announced. You will just notice it is going better.
+
+### A challenge
+
+A community goal or a timed challenge starts, and completing it opens the wall. Things like getting
+everyone online into full iron at once, or hitting a mob-kill target during a blood moon, or a
+blocks-placed target against a clock.
+
+If a timed one fails, it restarts. The only way past is through.
+
+### A Border Shard
+
+The wall wants a key.
+
+A **Border Shard** is a named amethyst shard. It is not currency and there is no exchange rate —
+one or two open a tier, and that is the entire mechanic. You get one two ways:
+
+- **Vault Crates** can contain one. It is the main route.
+- **The shop** sells them, at a steep price, and only while one is actually wanted.
+
+To hand it over, take it to the contribution post and right-click, or use `/contribute shard`. You
+get paid for it — giving up a shard is a real cost to you for everyone's benefit.
+
+**If nobody has one**, the server does not just stop. After a while shards get noticeably cheaper
+in the shop and start turning up more often in crates. You will get a message when that happens.
+
+---
+
+## The wall moving
+
+When stage two resolves, the border opens — smoothly, over about forty-five seconds, with a title
+and a sound. If two tiers finish close together they queue up and glide one after the other rather
+than snapping.
+
+New ground means new biomes, new structures, and new things worth walking to. That is most of the
+reward: the ring opening up is not a number going up, it is somewhere new to go.
+
+---
+
+## Points
+
+Points are yours, personally. You earn them from:
+
+- contributing materials (a small trickle per unit)
+- your share when a tier completes
+- solo challenges — mostly ordinary advancements, plus a few custom ones
+- community goals completing
+- killing bosses
+- timed challenges
+
+Spend them on:
+
+**`/crate <tier>`** — Common, Reinforced, or Vault. Vault Crates are expensive on purpose; they are
+the thing worth banking for, and they are where Border Shards come from.
+
+**`/shop`** — the deterministic option. Supplies, crates, shards when one is wanted, and a supply
+drop you can call in. Late in the event a category called **The Frontier** opens up with expensive,
+genuinely limited gear — three War Axes exist for the whole server, and when they are gone they are
+gone.
+
+Check your balance with `/points`.
+
+### Dying
+
+For the first third of the event, dying is free.
+
+After that it costs points. Not a lot, and your balance can never go below zero, but it adds up if
+you are careless. You will get a message when the penalty arms.
+
+---
+
+## Things that happen on their own
+
+Every so often, without warning:
+
+- **A blood moon.** Night falls and holds. Good for mob-kill challenges.
+- **A mob wave.** Things spawn in a ring around wherever people are, and they are looking for you.
+- **A supply drop.** A crate lands somewhere inside the border with a beacon beam over it. First
+  there gets it.
+- **A meteor.** You get about ten seconds of warning and a column of flame at the impact point —
+  move. It leaves a small crater with ore in it. It will not break bedrock, chests, or portals.
+
+None of these fire while a gate boss is out or a gate challenge is running. That fight is the
+important thing.
+
+---
+
+## The last hour
+
+The border stops expanding and starts **closing**, smoothly, all the way down to a ring around
+spawn. You get a countdown well before it starts.
+
+Being caught outside is not instant death — you take the normal border damage and you have time to
+move — but do not leave it late.
+
+---
+
+## The End
+
+The dragon is the end-of-event objective, so the End is reachable. Either there is a real
+stronghold inside the final border, or one has been built for you out in a late-tier ring.
+
+Either way it works exactly like vanilla: find it, fill twelve frames with eyes of ender, and go.
+Filling the frames is also a community goal, so it pays.
+
+---
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/contribute` | What this tier wants and how far along it is |
+| `/contribute all` | Hand in everything useful you are carrying |
+| `/contribute <item> [n]` | Hand in a specific material |
+| `/contribute shard` | Hand over a Border Shard |
+| `/points` | Your balance, deaths, and total contributed |
+| `/shop` | Spend points |
+| `/crate [tier]` | Buy and open a crate |
+| `/challenges` | Community goals, solo challenges, anything running now |
+
+---
+
+## Nothing carries over
+
+This world is temporary. Your points, your gear, your builds and the border itself all die with it.
+Nothing goes back to the main server.
+
+Spend it. There is no reason to hoard anything, and a Vault Crate you never opened is worth exactly
+nothing on Monday.

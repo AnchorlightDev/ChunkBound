@@ -1,0 +1,236 @@
+# =====================================================================
+# ChunkBound - points shop
+#
+# The deterministic alternative to gambling on crates.
+#
+# ---------------------------------------------------------------------
+# WHAT IS NOT HERE, AND WHY
+#
+# There is no BORDER_EXPANSION entry. RuinRun sells one, capped for the
+# whole event. Here the tier pipeline IS the game, so an entry that
+# buys past it is not a shortcut but a bypass: if one large balance can
+# skip a tier, nobody else has a reason to push the shared bar.
+#
+# There is also no targeted-griefing category. RuinRun's chaos shop
+# lets a hoarded balance be spent ON another player. That works in a
+# scramble; it fights the premise of an event where the entire
+# scoreboard is one shared bar. The conditionally hidden late category
+# is kept - it is a good pacing tool - but what sits behind it is
+# expensive limited-stock gear.
+# ---------------------------------------------------------------------
+#
+# BALANCE PASS NEEDED: every price is a PLACEHOLDER, costed against
+# nothing. Do a pass before the event.
+# =====================================================================
+
+config-version: 1
+
+purchase_sound: "entity.experience_orb.pickup"
+
+# Base shard price. Falls by tiers.yml shard_valve.price_multiplier
+# while the anti-deadlock valve is tripped.
+shard_price: 600
+
+# ---------------------------------------------------------------------
+# THE FRONTIER SHOP
+#
+# Opens at p >= opens_at_progress - the last sixth of the event by
+# default, which stretches with a longer run. It exists to solve the
+# flat late-event economy, where banked points have nothing left to buy.
+# ---------------------------------------------------------------------
+frontier:
+  opens_at_progress: 0.833
+  open_sound: "block.beacon.activate"
+
+# ---------------------------------------------------------------------
+# GADGETS
+#
+# Single-use, consumed on use. NONE OF THEM DAMAGE THE WORLD, and that
+# property is load-bearing: the terrain inside the ring is the resource
+# supply for the next tier, so a bought explosive that cratered it
+# would let one balance damage everybody else's route to the next
+# expansion. The Unstable Charge is an explicit radius-damage pass, not
+# an explosion with block damage switched off. Keep it that way.
+# ---------------------------------------------------------------------
+gadgets:
+  knockback:
+    radius: 6.0
+    strength: 1.6
+    lore: ["<gray>Shoves everything nearby away."]
+  grapple:
+    strength: 1.5
+    min_lift: 0.6
+    lore: ["<gray>Throws you where you are looking."]
+  safe_tnt:
+    radius: 5.0
+    damage: 8.0
+    fuse_ticks: 40
+    lore: ["<gray>Damage only.", "<dark_gray>Harms nothing in the world."]
+  swap:
+    range: 40.0
+    min_aim: 0.97
+    lore: ["<gray>Swap places with whoever you are looking at."]
+  vanish:
+    seconds: 8
+    lore: ["<gray>A few seconds of not being there."]
+
+# =====================================================================
+# CATEGORIES
+#
+# Entry shape:
+#   id            unique
+#   name          MiniMessage
+#   material      what is given (ITEM) and the default icon
+#   icon          override the icon
+#   amount        stack size
+#   price         in points
+#   stock         optional; how many exist for the WHOLE event
+#   visible_when  optional; late_game or shard_wanted
+#   action        ITEM | SHARD | CRATE | SUPPLY_DROP | SUMMON_BOSS | GADGET
+#   args          action arguments
+# =====================================================================
+categories:
+
+  supplies:
+    display_name: "<green>Supplies"
+    icon: BREAD
+    menu_slot: 10
+    items:
+      - id: bread
+        name: "<white>Bread"
+        material: BREAD
+        amount: 16
+        price: 12
+      - id: torches
+        name: "<white>Torches"
+        material: TORCH
+        amount: 32
+        price: 10
+      - id: iron
+        name: "<white>Iron Ingot"
+        material: IRON_INGOT
+        amount: 8
+        price: 45
+      - id: coal
+        name: "<white>Coal"
+        material: COAL
+        amount: 16
+        price: 18
+      - id: obsidian
+        name: "<light_purple>Obsidian"
+        material: OBSIDIAN
+        amount: 4
+        price: 70
+        lore: ["<gray>For the portal you have not built yet."]
+      - id: ender_pearls
+        name: "<dark_aqua>Ender Pearls"
+        material: ENDER_PEARL
+        amount: 4
+        price: 90
+
+  crates:
+    display_name: "<aqua>Crates"
+    icon: CHEST
+    menu_slot: 12
+    items:
+      - id: crate_common
+        name: "<gray>Common Crate"
+        icon: CHEST
+        price: 8
+        action: CRATE
+        args: { tier: common }
+      - id: crate_mid
+        name: "<aqua>Reinforced Crate"
+        icon: BARREL
+        price: 25
+        action: CRATE
+        args: { tier: mid }
+      - id: crate_rare
+        name: "<light_purple>Vault Crate"
+        icon: ENDER_CHEST
+        price: 90
+        action: CRATE
+        args: { tier: rare }
+        lore: ["<gray>Worth banking for.", "<dark_gray>Can contain a Border Shard."]
+
+  progression:
+    display_name: "<gold>Progression"
+    icon: AMETHYST_SHARD
+    menu_slot: 14
+    items:
+      # Priced dynamically - the listed price is the base, and the
+      # anti-deadlock valve discounts it when a shard tier stalls.
+      - id: border_shard
+        name: "<light_purple>Border Shard"
+        icon: AMETHYST_SHARD
+        price: 600
+        action: SHARD
+        visible_when: shard_wanted
+        lore:
+          - "<gray>The key that turns the lock."
+          - "<dark_gray>Hand it in at the contribution post."
+      - id: supply_drop
+        name: "<yellow>Call a Supply Drop"
+        icon: FIREWORK_ROCKET
+        price: 140
+        action: SUPPLY_DROP
+        lore: ["<gray>A crate, somewhere near you."]
+
+  frontier:
+    display_name: "<dark_red>The Frontier"
+    icon: NETHERITE_SCRAP
+    menu_slot: 16
+    # Hidden until the late game, so the list is not visible to be
+    # planned around for the whole event.
+    visible_when: late_game
+    items:
+      - id: war_axe
+        name: "<red>War Axe"
+        material: DIAMOND_AXE
+        price: 450
+        stock: 3
+        enchantments: { "minecraft:sharpness": 4 }
+        lore: ["<dark_gray>Three exist. That is all."]
+      - id: war_plate
+        name: "<red>War Plate"
+        material: DIAMOND_CHESTPLATE
+        price: 500
+        stock: 3
+        enchantments: { "minecraft:protection": 4 }
+        lore: ["<dark_gray>Three exist. That is all."]
+      - id: gapple
+        name: "<gold>Enchanted Golden Apple"
+        material: ENCHANTED_GOLDEN_APPLE
+        amount: 1
+        price: 350
+        stock: 8
+      - id: gadget_shove
+        name: "<white>Shove"
+        icon: PISTON
+        price: 60
+        action: GADGET
+        args: { gadget: KNOCKBACK }
+      - id: gadget_grapple
+        name: "<white>Grappling Hook"
+        icon: FISHING_ROD
+        price: 60
+        action: GADGET
+        args: { gadget: GRAPPLE }
+      - id: gadget_charge
+        name: "<white>Unstable Charge"
+        icon: TNT
+        price: 80
+        action: GADGET
+        args: { gadget: SAFE_TNT }
+      - id: gadget_swap
+        name: "<white>Position Swap"
+        icon: ENDER_PEARL
+        price: 90
+        action: GADGET
+        args: { gadget: SWAP }
+      - id: gadget_vanish
+        name: "<white>Brief Absence"
+        icon: GLASS_BOTTLE
+        price: 70
+        action: GADGET
+        args: { gadget: VANISH }

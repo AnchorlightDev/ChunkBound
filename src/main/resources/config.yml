@@ -1,0 +1,152 @@
+# =====================================================================
+# ChunkBound - main config
+#
+# The event is TWO ABSOLUTE TIMESTAMPS. Everything else - the death
+# penalty, the frontier shop, the countdown, the border collapse - is
+# derived from normalised progress p in [0,1], or from a duration
+# before the end.
+#
+# Fractions stretch with the run; durations before the end do not. A
+# grace period written as "the first third" is one day of a three-day
+# event and one week of a three-week one, while the closing countdown
+# stays one hour however long the event runs.
+#
+# Nothing about the clock is persisted. It is recomputed on every load,
+# so a restart cannot shift the event.
+# =====================================================================
+
+config-version: 1
+
+# ---------------------------------------------------------------------
+# SCHEDULE
+#
+# ISO-8601 with an offset is the documented form and the only one that
+# is unambiguous. A zone-less timestamp is read in schedule.timezone.
+#
+# If these are unset or unparseable the plugin INVENTS a window and
+# shouts about it in the console - every phase boundary would then be
+# wrong with nothing downstream able to tell. Check it with
+# /chunkbound schedule before the event.
+# ---------------------------------------------------------------------
+schedule:
+  start: "2026-10-02T18:00:00+11:00"
+  end: "2026-10-05T18:00:00+11:00"
+  timezone: "Australia/Sydney"
+
+worlds:
+  overworld: world
+
+# ---------------------------------------------------------------------
+# POINTS
+#
+# Individual progression, running alongside the shared bar.
+# ---------------------------------------------------------------------
+points:
+  # A late joiner starts at zero while everyone else has an event's
+  # worth of points, which makes the shop unreachable on arrival. This
+  # is not about the leaderboard - it is so a new arrival can buy
+  # anything at all.
+  join_grant: 25
+
+  death_penalty:
+    # A fraction, so it stretches: the first third of the run is free.
+    starts_at_progress: 0.333
+    amount: 5
+
+# ---------------------------------------------------------------------
+# ENDGAME
+#
+# Durations before the end, not fractions - the ending is about the
+# ending, so it stays one hour however long the event runs.
+# ---------------------------------------------------------------------
+endgame:
+  countdown_before_end_seconds: 3600
+  countdown_marks: [3600, 1800, 900, 600, 300, 60, 30, 10]
+  countdown_sound: "block.note_block.pling"
+
+event:
+  start_sound: "ui.toast.challenge_complete"
+  end_sound: "entity.ender_dragon.death"
+
+# ---------------------------------------------------------------------
+# THE HUB
+#
+# Deliberately small. RuinRun builds an elaborate hub because a
+# superflat world has nothing else in it; here the world is the
+# attraction and a large plugin-built structure sits oddly on generated
+# terrain. What is needed is a flat, safe platform at the centre of a
+# one-chunk border, with the contribution post on it.
+# ---------------------------------------------------------------------
+hub:
+  platform_radius: 4
+  floor_material: SMOOTH_STONE
+  edge_material: STONE_BRICKS
+  post_material: BARREL
+
+# ---------------------------------------------------------------------
+# THE END PORTAL
+#
+# On a normal world a real stronghold probably exists. Whether it is
+# REACHABLE is a different question - it has to fall inside the largest
+# border tier, or the dragon is behind a wall nobody can cross.
+#
+# On first start the plugin searches, compares, and either adopts the
+# stronghold or builds a room. The decision is then PERSISTED, so a
+# restart never searches again and never places a second room.
+#
+# The stronghold search is a main-thread structure lookup and can hang
+# the server for a few seconds on a fresh world. It runs once.
+# ---------------------------------------------------------------------
+portal_room:
+  prefer_real_stronghold: true
+
+  # Where a PLACED room goes, when no stronghold qualifies. By default
+  # it is put a fraction of the way out toward the final ring, so it is
+  # a late-tier destination rather than something reachable on day one.
+  distance_fraction: 0.75
+  bearing_degrees: 45.0
+  y: 20
+
+  # Set true to ignore distance_fraction/bearing and use x/y/z instead.
+  use_fixed_coordinate: false
+  x: 400
+  z: 400
+
+  room_radius: 5
+  room_height: 5
+
+# ---------------------------------------------------------------------
+# STRUCTURE REPORT
+#
+# RuinRun PASTES structures into each new ring, because a superflat map
+# has nothing to send players to. On a normal world that fix would be
+# actively harmful - pasting a village onto terrain that already has
+# one gives you two villages inside each other.
+#
+# So this only REPORTS what the new ring opened up, to the console. It
+# is a useful signal for judging whether the tier curve is landing
+# anywhere interesting.
+# ---------------------------------------------------------------------
+structure_report:
+  enabled: true
+
+# ---------------------------------------------------------------------
+# DISPLAY
+# ---------------------------------------------------------------------
+display:
+  sidebar_enabled: true
+  # The filling-tier bossbar. The border only moves on tier completion,
+  # so without this the long middle of a tier has no feedback at all.
+  tier_bar_enabled: true
+  refresh_ticks: 40
+
+# ---------------------------------------------------------------------
+# RALLYPOINT (soft depend)
+#
+# Skipped silently when RallyPoint is absent.
+# ---------------------------------------------------------------------
+rallypoint:
+  pull_command: "rallypoint pullall <world> <x> <y> <z>"
+
+autosave_seconds: 300
+upkeep_ticks: 100

@@ -1,0 +1,484 @@
+package dev.anchorlight.chunkbound;
+
+import dev.anchorlight.chunkbound.boss.BossListener;
+import dev.anchorlight.chunkbound.boss.BossManager;
+import dev.anchorlight.chunkbound.challenge.ChallengeListener;
+import dev.anchorlight.chunkbound.challenge.ChallengeManager;
+import dev.anchorlight.chunkbound.clock.EventSchedule;
+import dev.anchorlight.chunkbound.command.AdminCommand;
+import dev.anchorlight.chunkbound.command.PlayerCommands;
+import dev.anchorlight.chunkbound.config.ConfigManager;
+import dev.anchorlight.chunkbound.contribute.ContributionListener;
+import dev.anchorlight.chunkbound.contribute.ContributionManager;
+import dev.anchorlight.chunkbound.contribute.ContributionPost;
+import dev.anchorlight.chunkbound.crate.CrateManager;
+import dev.anchorlight.chunkbound.display.DisplayManager;
+import dev.anchorlight.chunkbound.endgame.EndgameManager;
+import dev.anchorlight.chunkbound.integration.RallyPointHook;
+import dev.anchorlight.chunkbound.points.PointsListener;
+import dev.anchorlight.chunkbound.points.PointsManager;
+import dev.anchorlight.chunkbound.shard.BorderShard;
+import dev.anchorlight.chunkbound.shop.Gadgets;
+import dev.anchorlight.chunkbound.shop.ShopListener;
+import dev.anchorlight.chunkbound.shop.ShopService;
+import dev.anchorlight.chunkbound.border.BorderManager;
+import dev.anchorlight.chunkbound.tier.DimensionState;
+import dev.anchorlight.chunkbound.tier.GateManager;
+import dev.anchorlight.chunkbound.tier.TierLadder;
+import dev.anchorlight.chunkbound.world.HubBuilding;
+import dev.anchorlight.chunkbound.world.PortalDecision;
+import dev.anchorlight.chunkbound.world.StructureGuarantee;
+import dev.anchorlight.chunkbound.worldevent.WorldEventManager;
+import dev.anchorlight.stonelib.clock.EventClock;
+import dev.anchorlight.stonelib.display.ProgressBars;
+import dev.anchorlight.stonelib.menu.MenuListener;
+import dev.anchorlight.stonelib.message.MessageService;
+import dev.anchorlight.stonelib.scaling.PopulationWindow;
+import dev.anchorlight.stonelib.yaml.YamlStore;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.time.Duration;
+
+/**
+ * ChunkBound: a border-expansion event.
+ *
+ * <p>The server begins confined to a single chunk. The world border is the spine of all
+ * progression, and every tier of it is opened the same way: the community contributes resources
+ * until the tier's requirement is full, and then one authored stage two - a boss, a challenge, or
+ * a Border Shard - actually opens the ring.
+ *
+ * <p>Nothing persists beyond the event. State lives in flat files next to the plugin and dies with
+ * the world: there is deliberately no database and no path back to the main survival server.
+ */
+public final class ChunkBoundPlugin extends JavaPlugin {
+
+    /** Bumped when the shape of a state file changes, so a stale one is detected not misread. */
+    private static final int STATE_VERSION = 1;
+
+    private ConfigManager configs;
+    private MessageService messages;
+    private EventSchedule schedule;
+    private PopulationWindow population;
+    private ProgressBars bars;
+
+    private YamlStore stateStore;
+    private YamlStore pointsStore;
+    private YamlStore progressStore;
+
+    private PointsManager points;
+    private TierLadder ladder;
+    private DimensionState dimensions;
+    private ContributionManager contributions;
+    private ContributionPost contributionPost;
+    private BorderManager border;
+    private GateManager gates;
+    private ChallengeManager challenges;
+    private BossManager bosses;
+    private CrateManager crates;
+    private BorderShard shards;
+    private Gadgets gadgets;
+    private ShopService shop;
+    private WorldEventManager worldEvents;
+    private DisplayManager display;
+    private EndgameManager endgame;
+    private RallyPointHook rallyPoint;
+    private HubBuilding hubBuilding;
+    private StructureGuarantee structures;
+    private PortalDecision portal;
+    private ChallengeListener challengeListener;
+
+    private BukkitTask upkeepTask;
+
+    @Override
+    public void onEnable() {
+        configs = new ConfigManager(this);
+        configs.loadAll();
+        messages = new MessageService(this, "messages.yml");
+
+        schedule = new EventSchedule(configs, getLogger());
+        population = new PopulationWindow(() -> Bukkit.getOnlinePlayers().size(),
+                Duration.ofMinutes(configs.challenges().getLong("population_window_minutes", 30)));
+        bars = new ProgressBars();
+
+        // Three state files rather than one: points churn constantly, challenge progress churns
+        // occasionally, and the gate and portal decisions are written rarely but must never be
+        // lost. Keeping them apart means a corrupt or hand-edited file costs one system.
+        stateStore = new YamlStore(this, "state.yml", STATE_VERSION);
+        pointsStore = new YamlStore(this, "points.yml", STATE_VERSION);
+        progressStore = new YamlStore(this, "progress.yml", STATE_VERSION);
+        stateStore.load();
+        pointsStore.load();
+        progressStore.load();
+
+        points = new PointsManager(this, pointsStore);
+        points.load();
+
+        ladder = new TierLadder(configs, getLogger());
+        ladder.reload();
+
+        dimensions = new DimensionState(stateStore, getLogger());
+        dimensions.load();
+
+        rallyPoint = new RallyPointHook(this);
+        shards = new BorderShard(this);
+        gadgets = new Gadgets(this);
+
+        contributions = new ContributionManager(this, stateStore);
+        contributionPost = new ContributionPost(this, stateStore);
+        border = new BorderManager(this);
+        structures = new StructureGuarantee(this);
+        hubBuilding = new HubBuilding(this, stateStore);
+
+        challenges = new ChallengeManager(this, progressStore);
+        challenges.reload();
+
+        bosses = new BossManager(this);
+        bosses.reload();
+
+        crates = new CrateManager(this);
+        crates.reload();
+
+        shop = new ShopService(this, stateStore);
+        shop.reload();
+
+        // The gate needs the border, the bosses and the challenges; the bosses and challenges call
+        // back into the gate when stage two resolves.
+        gates = new GateManager(this, stateStore);
+        worldEvents = new WorldEventManager(this);
+        worldEvents.reload();
+        portal = new PortalDecision(this, stateStore);
+        display = new DisplayManager(this);
+        endgame = new EndgameManager(this);
+
+        // Loads that depend on the managers existing.
+        contributions.load();
+        contributionPost.load();
+        hubBuilding.load();
+        challenges.loadProgress();
+        gates.load();
+        shop.load();
+        portal.load();
+
+        registerListeners();
+        registerCommands();
+
+        if (isFreshStart()) {
+            getLogger().info("Fresh event start detected - applying the starting border.");
+            hubBuilding.placeIfMissing();
+            border.applyStartingBorder();
+            markStarted();
+        } else {
+            getLogger().info("Existing event state found - the border in level.dat is left as it is.");
+        }
+
+        points.startAutosave(configs.main().getInt("autosave_seconds", 300));
+        challenges.startStateGoalPolling();
+        display.start();
+        worldEvents.start();
+        endgame.start();
+        startUpkeep();
+
+        applyPhaseOnStartup();
+        logStartupReport();
+    }
+
+    @Override
+    public void onDisable() {
+        if (upkeepTask != null) {
+            upkeepTask.cancel();
+            upkeepTask = null;
+        }
+        // Order matters: stop the things that mutate the world before saving state.
+        if (endgame != null) {
+            endgame.stop();
+        }
+        if (worldEvents != null) {
+            worldEvents.shutdown();
+        }
+        if (bosses != null) {
+            bosses.shutdown();
+        }
+        if (border != null) {
+            border.shutdown();
+        }
+        if (display != null) {
+            display.stop();
+        }
+        if (bars != null) {
+            // A bossbar left showing survives the plugin unloading and only a relog clears it.
+            bars.removeAll();
+        }
+        if (challenges != null) {
+            challenges.shutdown();
+        }
+        if (contributions != null) {
+            contributions.save();
+        }
+        if (shop != null) {
+            shop.save();
+        }
+        if (points != null) {
+            points.stopAutosave();
+            points.saveNowBlocking();
+        }
+        Bukkit.getScheduler().cancelTasks(this);
+        getLogger().info("ChunkBound disabled cleanly.");
+    }
+
+    private void registerListeners() {
+        challengeListener = new ChallengeListener(this);
+        var manager = getServer().getPluginManager();
+        manager.registerEvents(new PointsListener(this), this);
+        manager.registerEvents(challengeListener, this);
+        manager.registerEvents(new ContributionListener(this), this);
+        manager.registerEvents(new ShopListener(this), this);
+        manager.registerEvents(new BossListener(this), this);
+        // One listener covers every StoneLib menu the plugin opens, including the shop.
+        manager.registerEvents(new MenuListener(), this);
+    }
+
+    private void registerCommands() {
+        AdminCommand admin = new AdminCommand(this);
+        registerCommand("chunkbound", admin, admin);
+
+        PlayerCommands player = new PlayerCommands(this);
+        for (String name : new String[]{"points", "contribute", "shop", "crate", "challenges"}) {
+            registerCommand(name, player, player);
+        }
+    }
+
+    private void registerCommand(String name, org.bukkit.command.CommandExecutor executor,
+                                 org.bukkit.command.TabCompleter completer) {
+        var command = getCommand(name);
+        if (command == null) {
+            getLogger().severe("Command /" + name + " is missing from plugin.yml.");
+            return;
+        }
+        command.setExecutor(executor);
+        command.setTabCompleter(completer);
+    }
+
+    /**
+     * Brings the world into line with the clock on load, without replaying anything.
+     *
+     * <p>Because the schedule is absolute timestamps, a restart must not shift the event. If the
+     * event is already under way the gate silently fast-forwards: the border is restored to what
+     * the opened tiers entitle players to, and an owed stage two is put back. No announcements are
+     * re-sent.
+     */
+    private void applyPhaseOnStartup() {
+        if (schedule.preEvent()) {
+            getLogger().info("PRE-EVENT: opens " + clock().formatted(clock().start())
+                    + ". Holding the border at tier 0.");
+            border.applyPreEventBorder();
+            return;
+        }
+        if (schedule.finished()) {
+            getLogger().info("CLOSED: the event window ended "
+                    + clock().formatted(clock().end()) + ". Event systems will not run.");
+            return;
+        }
+        getLogger().info("LIVE: fast-forwarding to p=" + clock().progressLabel()
+                + " (" + schedule.phase() + ") without replaying announcements.");
+        gates.fastForward();
+        // The portal decision is made once, here, and then never again - see PortalDecision.
+        portal.decideIfNeeded();
+    }
+
+    /**
+     * The upkeep tick: the cheap periodic checks that do not deserve a task each.
+     */
+    private void startUpkeep() {
+        long ticks = Math.max(40L, configs.main().getLong("upkeep_ticks", 100L));
+        upkeepTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (!schedule.live()) {
+                return;
+            }
+            challengeListener.pollStateTriggers();
+            portal.syncFrameGoal();
+            contributions.saveIfDirty();
+            challenges.saveIfDirty();
+        }, ticks, ticks);
+    }
+
+    // ------------------------------------------------------------ fresh start
+
+    /**
+     * Whether this is the first boot of a new event.
+     *
+     * <p>A marker file rather than a config flag: a config flag would be reset by a merge on
+     * reload, and re-running the fresh-start path mid-event would flatten the hub and shrink the
+     * border back to one chunk.
+     */
+    private boolean isFreshStart() {
+        return !stateStore.getBoolean("event.started", false);
+    }
+
+    private void markStarted() {
+        stateStore.set("event.started", true);
+        stateStore.set("event.started_at", System.currentTimeMillis());
+        stateStore.save();
+    }
+
+    /** Staff reset: clears the marker so the next enable rebuilds the world state. */
+    public void clearStartedMarker() {
+        stateStore.set("event.started", false);
+        stateStore.save();
+    }
+
+    private void logStartupReport() {
+        getLogger().info("---------------- ChunkBound ----------------");
+        getLogger().info(configs.summary());
+        getLogger().info("Schedule: " + clock().formatted(clock().start())
+                + " -> " + clock().formatted(clock().end())
+                + (clock().scheduleValid() ? "" : "  [INVALID - MADE UP]"));
+        getLogger().info("Phase: " + schedule.phase() + " (p=" + clock().progressLabel()
+                + "), next: " + schedule.nextBoundary());
+        getLogger().info("Border: " + Math.round(border.currentDiameter())
+                + ", tiers opened " + gates.openedTierCount() + "/" + ladder.size());
+        getLogger().info("Dimensions reached: " + dimensions.describe());
+        getLogger().info("End route: " + portal.describe());
+        getLogger().info("RallyPoint: " + (rallyPoint.present() ? "present" : "absent"));
+        getLogger().info("-------------------------------------------");
+    }
+
+    // ------------------------------------------------------------- accessors
+
+    public ConfigManager configs() {
+        return configs;
+    }
+
+    public MessageService messages() {
+        return messages;
+    }
+
+    public EventSchedule schedule() {
+        return schedule;
+    }
+
+    public EventClock clock() {
+        return schedule.clock();
+    }
+
+    public PopulationWindow population() {
+        return population;
+    }
+
+    public ProgressBars bars() {
+        return bars;
+    }
+
+    public PointsManager points() {
+        return points;
+    }
+
+    public TierLadder ladder() {
+        return ladder;
+    }
+
+    public DimensionState dimensions() {
+        return dimensions;
+    }
+
+    public ContributionManager contributions() {
+        return contributions;
+    }
+
+    public ContributionPost contributionPost() {
+        return contributionPost;
+    }
+
+    public BorderManager border() {
+        return border;
+    }
+
+    public GateManager gates() {
+        return gates;
+    }
+
+    public ChallengeManager challenges() {
+        return challenges;
+    }
+
+    public BossManager bosses() {
+        return bosses;
+    }
+
+    public CrateManager crates() {
+        return crates;
+    }
+
+    public BorderShard shards() {
+        return shards;
+    }
+
+    public Gadgets gadgets() {
+        return gadgets;
+    }
+
+    public ShopService shop() {
+        return shop;
+    }
+
+    public WorldEventManager worldEvents() {
+        return worldEvents;
+    }
+
+    public DisplayManager display() {
+        return display;
+    }
+
+    public EndgameManager endgame() {
+        return endgame;
+    }
+
+    public RallyPointHook rallyPoint() {
+        return rallyPoint;
+    }
+
+    public StructureGuarantee structures() {
+        return structures;
+    }
+
+    public HubBuilding hubBuilding() {
+        return hubBuilding;
+    }
+
+    public PortalDecision portal() {
+        return portal;
+    }
+
+    public World overworld() {
+        String name = configs.main().getString("worlds.overworld", "world");
+        World world = Bukkit.getWorld(name);
+        if (world == null) {
+            getLogger().severe("Configured overworld '" + name + "' does not exist.");
+        }
+        return world;
+    }
+
+    public Location hubLocation() {
+        return hubBuilding == null ? null : hubBuilding.location();
+    }
+
+    /** Reloads config and everything derived from it. Does not touch persisted state. */
+    public void reloadEverything() {
+        configs.loadAll();
+        messages.reload();
+        schedule.reload();
+        ladder.reload();
+        challenges.reload();
+        bosses.reload();
+        crates.reload();
+        shop.reload();
+        worldEvents.reload();
+        worldEvents.start();
+        display.start();
+        endgame.resetLatches();
+        getLogger().info("ChunkBound reloaded. " + configs.summary());
+    }
+}

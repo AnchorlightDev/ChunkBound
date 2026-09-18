@@ -1,0 +1,112 @@
+# =====================================================================
+# ChunkBound - world events
+#
+# Config-weighted, fired on a timer. None of them are dragon- or
+# gate-dependent: an event that only fires during a boss fight is an
+# event most of the server never sees.
+#
+# They DO stand down while a stage two is running. Dropping a mob wave
+# on top of a gate boss makes the one fight that gates progression
+# unreadable.
+#
+# PLACEMENT ON NORMAL TERRAIN: every event that puts something in the
+# world resolves its position through StoneLib's Terrain - heightmap
+# aware, skips leaves, rejects liquid and low headroom, samples evenly
+# by area. If nothing suitable is found the event is SKIPPED rather
+# than forced. A crate at the bottom of the ocean is worse than no
+# crate.
+# =====================================================================
+
+config-version: 1
+
+enabled: true
+
+# Base gap between events. Scaled UP for a longer run, never down - a
+# frequency tuned for a weekend is relentless over three weeks.
+interval_seconds: 900
+interval_scales_with_duration: true
+
+pause_during_stage_two: true
+
+events:
+  blood_moon:
+    enabled: true
+    weight: 2.0
+  mob_wave:
+    enabled: true
+    weight: 3.0
+  supply_drop:
+    enabled: true
+    weight: 4.0
+  meteor:
+    enabled: true
+    weight: 2.0
+
+# ---------------------------------------------------------------------
+blood_moon:
+  duration_seconds: 600
+  set_time: 18000
+  stop_daylight_cycle: true
+  dawn_on_end: true
+  end_time: 0
+  start_sound: "entity.wither.spawn"
+  end_sound: "entity.player.levelup"
+
+# ---------------------------------------------------------------------
+mob_wave:
+  per_player: 4
+  ring_points: 8
+  spawn_radius: 12.0
+  health_multiplier: 1.0
+  cleanup_seconds: 900
+  sound: "entity.zombie.ambient"
+  mobs:
+    - ZOMBIE
+    - SKELETON
+    - SPIDER
+    - HUSK
+
+# ---------------------------------------------------------------------
+supply_drop:
+  min_distance_from_hub: 20.0
+  placement_attempts: 40
+  bought_search_radius: 12
+  rolls: 6
+  marker_beam: true
+  marker_seconds: 300
+  sound: "entity.firework_rocket.launch"
+  loot:
+    - { material: IRON_INGOT, min: 4, max: 10, weight: 20 }
+    - { material: COOKED_BEEF, min: 6, max: 12, weight: 16 }
+    - { material: GOLD_INGOT, min: 2, max: 6, weight: 12 }
+    - { material: ARROW, min: 16, max: 32, weight: 12 }
+    - { material: OBSIDIAN, min: 2, max: 4, weight: 8 }
+    - { material: DIAMOND, min: 1, max: 2, weight: 5 }
+    - { material: GOLDEN_APPLE, min: 1, max: 1, weight: 4 }
+    - { material: EXPERIENCE_BOTTLE, min: 4, max: 12, weight: 8 }
+
+# ---------------------------------------------------------------------
+# METEOR
+#
+# The crater is deliberately SMALL and refuses to break bedrock,
+# portals, containers or liquid. On a disposable flat map a crater
+# costs nothing; here the terrain inside the ring is the resource
+# supply for the next tier and people have probably built on it. The
+# reward is the ore it drops, not the hole.
+meteor:
+  min_distance_from_hub: 32.0
+  placement_attempts: 40
+  warning_seconds: 10
+  crater_radius: 3
+  crater_depth: 2
+  damage: 6.0
+  core_material: MAGMA_BLOCK
+  rolls: 4
+  warning_sound: "entity.wither.spawn"
+  impact_sound: "entity.generic.explode"
+  loot:
+    - { material: IRON_INGOT, min: 4, max: 10, weight: 20 }
+    - { material: GOLD_INGOT, min: 3, max: 8, weight: 14 }
+    - { material: COAL, min: 8, max: 16, weight: 14 }
+    - { material: DIAMOND, min: 1, max: 3, weight: 8 }
+    - { material: NETHERITE_SCRAP, min: 1, max: 1, weight: 2 }

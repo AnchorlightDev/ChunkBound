@@ -1,0 +1,211 @@
+# =====================================================================
+# ChunkBound - challenges
+#
+# Three kinds:
+#
+#   solo         one player, once. Mostly vanilla advancements.
+#   server_wide  a shared bar. Can be a tier's STAGE TWO.
+#   timed        a short window. Can also be a tier's STAGE TWO.
+#
+# A challenge named by a tier in tiers.yml is RESET when that tier
+# reaches stage two, so a goal completed earlier in the event does not
+# open the tier the instant it is named.
+# =====================================================================
+
+config-version: 1
+
+# ---------------------------------------------------------------------
+# POPULATION SCALING
+#
+# A fixed target written for twenty players is unreachable for three,
+# and a shared goal nobody can finish is a gate nobody can open.
+#
+# The reference population is the PEAK over a trailing window, not the
+# live count. If targets tracked the live count, players would work out
+# that the fastest way to finish a community goal is for half the
+# server to log off - and they would be right.
+# ---------------------------------------------------------------------
+population_window_minutes: 30
+
+# Below this many players, shared goals PAUSE rather than progress. One
+# person grinding a scaled-down target overnight opens a gate for
+# nobody, and the stage two that follows is meant to be faced by a group.
+min_players_for_server_goals: 2
+min_players_for_state_goals: 2
+
+# How often state-shaped goals are polled, and the population sampled.
+state_poll_ticks: 100
+
+# A failed gate challenge is restarted rather than dropped, so the only
+# way past a stage two is still to complete it.
+gate_challenge_retry_seconds: 30
+
+solo_complete_sound: "entity.player.levelup"
+goal_complete_sound: "ui.toast.challenge_complete"
+timed_start_sound: "block.note_block.pling"
+
+# =====================================================================
+# SOLO
+# =====================================================================
+solo:
+
+  first_blood:
+    name: "First Blood"
+    description: "Kill your first mob."
+    points: 2
+    advancement: "adventure/kill_a_mob"
+
+  into_the_deep:
+    name: "Into the Deep"
+    description: "Mine a diamond."
+    points: 8
+    advancement: "story/mine_diamond"
+
+  hot_tourist:
+    name: "Hot Tourist"
+    description: "Enter the Nether."
+    points: 10
+    advancement: "nether/root"
+
+  suited_up:
+    name: "Suited Up"
+    description: "Wear a full set of iron."
+    points: 5
+    trigger: FULL_IRON_ARMOUR
+
+  rod_bearer:
+    name: "Rod Bearer"
+    description: "Carry a blaze rod back to the Overworld."
+    points: 12
+    trigger: BLAZE_ROD_IN_OVERWORLD
+
+  quiet_word:
+    name: "A Quiet Word"
+    description: "Kill an enderman."
+    points: 8
+    trigger: ENDERMAN_KILL
+
+  # Solo milestones inside the grind, so the long tiers are not dead
+  # time for individual progression.
+  labourer:
+    name: "Labourer"
+    description: "Contribute 500 units to the border."
+    points: 10
+    trigger: UNITS_CONTRIBUTED
+    trigger_amount: 500
+
+  pillar_of_the_community:
+    name: "Pillar of the Community"
+    description: "Contribute 5000 units to the border."
+    points: 40
+    trigger: UNITS_CONTRIBUTED
+    trigger_amount: 5000
+
+# =====================================================================
+# SERVER-WIDE
+# =====================================================================
+server_wide:
+
+  # Used as stage two by tier "first_footing". A state goal: the target
+  # is however many people are online, so partial progress can never
+  # reach it.
+  all_in_iron:
+    name: "Everyone in Iron"
+    description: "Every player online at once, in a full set of iron."
+    type: ALL_WEARING_IRON
+    target: 1
+    contributor_pool: 80
+    flat_bonus: 5
+
+  # Latches the Nether dimension gate for the tier ladder as well as
+  # paying out. See DimensionState.
+  nether_open:
+    name: "The Nether Opens"
+    description: "Light a Nether portal."
+    type: NETHER_PORTAL_LIT
+    target: 1
+    contributor_pool: 60
+    flat_bonus: 5
+
+  the_frames:
+    name: "The Frames"
+    description: "Fill all twelve end portal frames."
+    type: END_FRAMES_FILLED
+    target: 12
+    contributor_pool: 200
+    flat_bonus: 15
+
+  builders:
+    name: "Builders"
+    description: "Place blocks, together."
+    type: BLOCKS_PLACED
+    target: 2000
+    scaling: PER_PLAYER
+    target_per_player: 200
+    target_min: 500
+    target_max: 6000
+    contributor_pool: 100
+    flat_bonus: 5
+
+# =====================================================================
+# TIMED
+# =====================================================================
+timed:
+
+  # Used as stage two by tier "the_long_walk". Pair it with a blood
+  # moon by firing /chunkbound event trigger blood_moon first, or let
+  # the scheduler do it.
+  blood_moon_hunt:
+    name: "Blood Moon Hunt"
+    description: "Kill mobs before the moon sets."
+    type: MOB_KILLS
+    duration_seconds: 600
+    target: 150
+    scaling: PER_PLAYER
+    target_per_player: 15
+    target_min: 40
+    target_max: 400
+    points: 25
+    countdown_seconds: [300, 120, 60, 30, 10]
+
+  raise_the_roof:
+    name: "Raise the Roof"
+    description: "Place blocks, fast."
+    type: BLOCKS_PLACED
+    duration_seconds: 300
+    target: 500
+    scaling: PER_PLAYER
+    target_per_player: 60
+    target_min: 150
+    target_max: 1500
+    points: 15
+    countdown_seconds: [120, 60, 30, 10]
+
+  hold_the_line:
+    name: "Hold the Line"
+    description: "Nobody dies."
+    type: NO_DEATHS
+    duration_seconds: 420
+    points: 12
+    countdown_seconds: [120, 60, 30, 10]
+
+  all_present:
+    name: "All Present"
+    description: "Get enough people online at once."
+    type: PLAYER_COUNT
+    duration_seconds: 600
+    target: 12
+    scaling: FRACTION_OF_ONLINE
+    fraction: 0.9
+    target_min: 2
+    target_max: 40
+    points: 10
+    countdown_seconds: [300, 60, 30]
+
+  race_to_the_wall:
+    name: "Race to the Wall"
+    description: "First to the border edge takes it."
+    type: FIRST_TO_BORDER_EDGE
+    duration_seconds: 240
+    points: 20
+    countdown_seconds: [120, 60, 30, 10]

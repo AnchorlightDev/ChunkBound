@@ -1,0 +1,287 @@
+# =====================================================================
+# ChunkBound - the tier ladder
+#
+# This is the spine of the event. Every tier is opened the same way:
+#
+#   STAGE ONE   the community hands in materials until the bar fills
+#   STAGE TWO   one authored event fires, and THAT opens the border
+#
+# Stage two never begins until stage one completes. That ordering is
+# the point: the border opens right after something dramatic rather
+# than after a bar quietly filling, and a gate boss turns up at a
+# moment the server is watching instead of while half of it is down a
+# mine.
+#
+# ---------------------------------------------------------------------
+# BALANCE: READ THIS FIRST
+#
+# Every requirement below is a FIRST GUESS and is very likely wrong.
+# ChunkBound runs on a normal world, so terrain is the resource supply
+# and RuinRun's scarcity assumptions do not carry over at all.
+#
+# Do not tune this by editing forty numbers. Use:
+#
+#   requirement_multiplier
+#
+# It scales every material amount in every tier. Halve it if the grind
+# drags; double it if tiers are falling in minutes.
+# ---------------------------------------------------------------------
+
+# NOTE: config-version drives StoneLib's versioned config migration. Do
+# not edit it on a live server.
+config-version: 1
+
+# ---------------------------------------------------------------------
+# THE GLOBAL TUNING LEVER
+#
+#   1.0    the authored curve below
+#   0.02   a test event - several expansions inside an hour
+#
+# RECOMMENDED FOR THE FIRST TEST EVENT: 0.02, and review the real curve
+# separately. Cycling the full loop three times to prove all three
+# stage-two variants work matters more than proving the grind length,
+# and the grind length is the one thing a one-hour test cannot tell you
+# anything useful about anyway.
+# ---------------------------------------------------------------------
+requirement_multiplier: 1.0
+
+# ---------------------------------------------------------------------
+# PAYOUT
+#
+# Contributors split the pool by share; everyone online at completion
+# takes the flat bonus. Paying only contributors makes a shared goal
+# feel private; paying only whoever is online rewards idling. The bulk
+# follows actual contribution and the rest acknowledges it was a
+# server-wide effort.
+# ---------------------------------------------------------------------
+payout:
+  contributor_pool: 150
+  flat_bonus: 10
+  # Handing over a Border Shard is a real cost to one player for
+  # everyone's benefit, so it is paid for directly.
+  shard_bearer: 50
+
+contribute:
+  # Contributing pays a small amount per unit. Deliberately yes: the
+  # community bar is the headline, and without this a grind tier leaves
+  # individual progression completely dead for as long as it takes to
+  # fill. Keep it SMALL - the bulk of the value should still arrive with
+  # the tier payout, which is what keeps it a shared effort.
+  points_per_unit: 0.1
+  accepted_sound: "entity.experience_orb.pickup"
+  rejected_sound: "block.note_block.bass"
+
+# ---------------------------------------------------------------------
+# BORDER SHARD
+# ---------------------------------------------------------------------
+shard:
+  material: AMETHYST_SHARD
+  found_sound: "block.amethyst_block.resonate"
+  used_sound: "block.beacon.power_select"
+
+# ---------------------------------------------------------------------
+# ANTI-DEADLOCK VALVE
+#
+# A SHARD tier can stall: resources are in, and nobody is holding a
+# shard. After this long, shards get cheaper in the shop and drop more
+# often from crates. The trip is logged loudly - if it fires every
+# shard tier, the shard economy is too tight and the config is wrong,
+# not the players.
+# ---------------------------------------------------------------------
+shard_valve:
+  after_seconds: 900
+  price_multiplier: 0.5
+  crate_weight_multiplier: 3.0
+
+stage_one_complete_sound: "ui.toast.challenge_complete"
+
+# =====================================================================
+# THE LADDER
+#
+# Diameters are all multiples of 16, so every tier is a whole number of
+# chunks: 16 is one chunk, 48 is 3x3, 80 is 5x5, and so on.
+#
+# Stage two rotates deliberately rather than randomly, so the event has
+# an authored rhythm. The pattern here is boss / challenge / shard,
+# repeating, with a boss on the last tier so the ladder ends on a fight.
+#
+# RESOURCE MIX: roughly 60-70% Overworld by units, with the remainder
+# Nether and, late, a small End slice. The Overworld share is the
+# backbone because that is where most players are. Nether and End
+# entries are ACCELERANTS - they are dropped automatically from a tier
+# that locks before the server has reached that dimension, so nobody is
+# ever forced through a portal to contribute meaningfully.
+# =====================================================================
+tiers:
+
+  # ---- 1 chunk -> 3x3 chunks. Pure Overworld, deliberately small. ----
+  - id: first_light
+    name: "First Light"
+    diameter: 48
+    unlock_hint_progress: 0.05
+    stage_two: BOSS
+    boss: chunk_warden
+    requirement:
+      overworld:
+        OAK_LOG: 64
+        COBBLESTONE: 128
+        DIRT: 64
+
+  # ---- 3x3 -> 5x5. Still Overworld; the first challenge tier. ----
+  - id: first_footing
+    name: "First Footing"
+    diameter: 80
+    unlock_hint_progress: 0.12
+    stage_two: CHALLENGE
+    challenge: all_in_iron
+    requirement:
+      overworld:
+        COBBLESTONE: 256
+        OAK_LOG: 128
+        COAL: 64
+        WHEAT: 32
+
+  # ---- 5x5 -> 8x8. First shard tier. ----
+  - id: the_reach
+    name: "The Reach"
+    diameter: 128
+    unlock_hint_progress: 0.20
+    stage_two: SHARD
+    shards: 1
+    requirement:
+      overworld:
+        COBBLESTONE: 512
+        IRON_INGOT: 32
+        OAK_LOG: 192
+        COAL: 96
+
+  # ---- 8x8 -> 12x12. Nether enters the mix if it has been reached. ----
+  - id: deep_country
+    name: "Deep Country"
+    diameter: 192
+    unlock_hint_progress: 0.30
+    scaling:
+      mode: PER_PLAYER
+      per_player: 12      # 12% of the base per player...
+      min_percent: 60     # ...clamped, so a quiet night is still doable
+      max_percent: 200
+    stage_two: BOSS
+    boss: hollow_king
+    requirement:
+      overworld:
+        STONE: 512
+        IRON_INGOT: 64
+        OAK_LOG: 256
+      nether:
+        NETHERRACK: 256
+
+  # ---- 12x12 -> 18x18. ----
+  - id: the_long_walk
+    name: "The Long Walk"
+    diameter: 288
+    unlock_hint_progress: 0.42
+    scaling:
+      mode: PER_PLAYER
+      per_player: 12
+      min_percent: 60
+      max_percent: 200
+    stage_two: CHALLENGE
+    challenge: blood_moon_hunt
+    requirement:
+      overworld:
+        STONE: 768
+        IRON_INGOT: 96
+        GOLD_INGOT: 32
+      nether:
+        NETHERRACK: 384
+        QUARTZ: 64
+
+  # ---- 18x18 -> 27x27. ----
+  - id: far_ground
+    name: "Far Ground"
+    diameter: 432
+    unlock_hint_progress: 0.55
+    scaling:
+      mode: PER_PLAYER
+      per_player: 12
+      min_percent: 60
+      max_percent: 200
+    stage_two: SHARD
+    shards: 1
+    requirement:
+      overworld:
+        STONE: 1024
+        IRON_INGOT: 128
+        GOLD_INGOT: 64
+      nether:
+        NETHERRACK: 512
+        QUARTZ: 96
+        BLAZE_ROD: 16
+
+  # ---- 27x27 -> 40x40. ----
+  - id: the_wide
+    name: "The Wide"
+    diameter: 640
+    unlock_hint_progress: 0.68
+    scaling:
+      mode: PER_PLAYER
+      per_player: 12
+      min_percent: 60
+      max_percent: 200
+    stage_two: BOSS
+    boss: the_deep_thing
+    requirement:
+      overworld:
+        STONE: 1536
+        IRON_INGOT: 192
+        DIAMOND: 16
+      nether:
+        NETHERRACK: 640
+        QUARTZ: 128
+
+  # ---- 40x40 -> 60x60. The End slice appears, if it is reachable. ----
+  - id: the_threshold
+    name: "The Threshold"
+    diameter: 960
+    unlock_hint_progress: 0.82
+    scaling:
+      mode: PER_PLAYER
+      per_player: 12
+      min_percent: 60
+      max_percent: 200
+    stage_two: SHARD
+    shards: 2
+    requirement:
+      overworld:
+        STONE: 2048
+        IRON_INGOT: 256
+        DIAMOND: 32
+      nether:
+        QUARTZ: 192
+        BLAZE_ROD: 32
+      end:
+        END_STONE: 128
+
+  # ---- 60x60 -> 90x90. The last tier, and the last fight. ----
+  - id: the_unbound
+    name: "The Unbound"
+    diameter: 1440
+    unlock_hint_progress: 0.95
+    scaling:
+      mode: PER_PLAYER
+      per_player: 12
+      min_percent: 60
+      max_percent: 200
+    stage_two: BOSS
+    boss: the_unbound_warden
+    requirement:
+      overworld:
+        STONE: 2560
+        DIAMOND: 64
+        IRON_BLOCK: 32
+      nether:
+        QUARTZ: 256
+        BLAZE_ROD: 48
+      end:
+        END_STONE: 256
+        CHORUS_FRUIT: 64

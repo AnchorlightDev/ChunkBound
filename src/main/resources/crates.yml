@@ -1,0 +1,71 @@
+# =====================================================================
+# ChunkBound - loot crates
+#
+# Points are the only way to obtain a crate. The cheap tier is the
+# steady drip that keeps people playing; the top tier exists to give
+# people a reason to BANK points rather than spend on sight, so the gap
+# between mid and rare should stay wide.
+#
+# BORDER SHARDS are NOT loot rows. A shard is a tagged item, not a
+# plain material, and its drop rate has to RISE when the anti-deadlock
+# valve trips - neither of which a static weighted table can express.
+# They are a separate roll: see shard_chance below.
+#
+# BALANCE PASS NEEDED: every cost is a placeholder.
+# =====================================================================
+
+config-version: 1
+
+tiers:
+
+  common:
+    display_name: "<gray>Common Crate</gray>"
+    cost: 8
+    rolls: 3
+    sound: "entity.item.pickup"
+    shard_chance: 0.0
+    loot:
+      - { material: COBBLESTONE, min: 16, max: 32, weight: 20 }
+      - { material: OAK_LOG, min: 8, max: 16, weight: 16 }
+      - { material: COAL, min: 4, max: 10, weight: 16 }
+      - { material: BREAD, min: 4, max: 8, weight: 14 }
+      - { material: COOKED_BEEF, min: 3, max: 6, weight: 10 }
+      - { material: TORCH, min: 16, max: 32, weight: 10 }
+      - { material: IRON_INGOT, min: 1, max: 2, weight: 6 }
+      - { material: ARROW, min: 8, max: 16, weight: 8 }
+
+  mid:
+    display_name: "<aqua>Reinforced Crate</aqua>"
+    cost: 25
+    rolls: 4
+    sound: "entity.player.levelup"
+    # A thin chance, so shards are mostly a Vault Crate story.
+    shard_chance: 0.01
+    loot:
+      - { material: IRON_INGOT, min: 3, max: 8, weight: 20 }
+      - { material: GOLD_INGOT, min: 2, max: 6, weight: 14 }
+      - { material: REDSTONE, min: 8, max: 20, weight: 12 }
+      - { material: LAPIS_LAZULI, min: 4, max: 12, weight: 10 }
+      - { material: OBSIDIAN, min: 2, max: 5, weight: 8 }
+      - { material: GOLDEN_APPLE, min: 1, max: 1, weight: 6 }
+      - { material: EXPERIENCE_BOTTLE, min: 4, max: 10, weight: 8 }
+      - { material: DIAMOND, min: 1, max: 1, weight: 4 }
+
+  rare:
+    display_name: "<light_purple>Vault Crate</light_purple>"
+    cost: 90
+    rolls: 4
+    sound: "ui.toast.challenge_complete"
+    # The main crate route to a shard. Multiplied while the valve is
+    # tripped, and clamped at 1.0 so it can never become a certainty.
+    shard_chance: 0.06
+    loot:
+      - { material: DIAMOND, min: 2, max: 4, weight: 30 }
+      - { material: DIAMOND_BLOCK, min: 1, max: 1, weight: 6 }
+      - { material: ENDER_PEARL, min: 2, max: 4, weight: 10 }
+      - { material: BLAZE_ROD, min: 1, max: 3, weight: 8 }
+      - { material: NETHERITE_SCRAP, min: 1, max: 1, weight: 3 }
+      - { material: ENCHANTED_BOOK, weight: 6, enchantments: { "minecraft:sharpness": 4 } }
+      - { material: ENCHANTED_BOOK, weight: 6, enchantments: { "minecraft:protection": 3 } }
+      - { material: ENCHANTED_BOOK, weight: 4, enchantments: { "minecraft:mending": 1 } }
+      - { material: ENCHANTED_BOOK, weight: 5, enchantments: { "minecraft:efficiency": 4 } }

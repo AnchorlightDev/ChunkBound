@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>dev.anchorlight</groupId>
+  <artifactId>chunkbound</artifactId>
+  <version>1.0.0</version>
+  <packaging>jar</packaging>
+  <name>ChunkBound</name>
+
+  <properties>
+    <java.version>25</java.version>
+    <maven.compiler.release>25</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+    <!--
+      Pinned exactly rather than given as a range: the '-stable' qualifier makes Maven version
+      ranges resolve to nothing, so '[26.2.build,)' silently fails to match anything useful.
+      This is the version the CFC test server runs.
+    -->
+    <paper.version>26.2.build.123-stable</paper.version>
+
+    <!--
+      2.2.0 adds the modules this plugin was built against: clock, scaling, shop, yaml, world,
+      sound, and the persistent-data tagging on ItemBuilder.
+
+      RuinRun stays pinned to StoneLib 1.3 and is deliberately NOT moved. 1.3 is a different
+      package (dev.anchorlight.StoneLib, renamed to lower-case at 1.4) built for Java 21, so
+      "bump the shared library and leave the other plugin alone" is only true because the two
+      lineages never meet. Do not try to move RuinRun onto 2.x as part of a ChunkBound change.
+    -->
+    <stonelib.version>2.2.0</stonelib.version>
+  </properties>
+
+  <repositories>
+    <repository>
+      <id>papermc</id>
+      <url>https://repo.papermc.io/repository/maven-public/</url>
+    </repository>
+    <repository>
+      <id>jitpack.io</id>
+      <url>https://jitpack.io</url>
+    </repository>
+  </repositories>
+
+  <dependencies>
+    <dependency>
+      <groupId>io.papermc.paper</groupId>
+      <artifactId>paper-api</artifactId>
+      <version>${paper.version}</version>
+      <scope>provided</scope>
+    </dependency>
+
+    <!--
+      Anchorlight shared library: config mirroring, MiniMessage messages, sub-command routing,
+      weighted loot tables, item building, the event clock, population scaling, the shop engine
+      and the flat-file store. Shaded in, since it is a library rather than a plugin.
+
+      sqlite-jdbc is excluded deliberately: ChunkBound has no database and nothing leaves this
+      world, so the driver must not be dragged into the jar. Adventure is excluded because Paper
+      already bundles it.
+    -->
+    <dependency>
+      <groupId>dev.anchorlight</groupId>
+      <artifactId>StoneLib</artifactId>
+      <version>${stonelib.version}</version>
+      <scope>compile</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.xerial</groupId>
+          <artifactId>sqlite-jdbc</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>net.kyori</groupId>
+          <artifactId>adventure-api</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>com.zaxxer</groupId>
+          <artifactId>HikariCP</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>5.10.2</version>
+      <scope>test</scope>
+    </dependency>
+    <!--
+      A server mock, so the tests can touch Bukkit types that need a running server behind them -
+      Material.matchMaterial, YamlConfiguration round-trips, ItemStack persistent data. Matched to
+      the Paper version above; mismatching them produces confusing registry failures.
+    -->
+    <dependency>
+      <groupId>org.mockbukkit.mockbukkit</groupId>
+      <artifactId>mockbukkit-v26.2</artifactId>
+      <version>4.116.1</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>ChunkBound-${project.version}</finalName>
+    <defaultGoal>clean package</defaultGoal>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>true</filtering>
+        <includes><include>plugin.yml</include></includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes><exclude>plugin.yml</exclude></excludes>
+      </resource>
+    </resources>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+        <configuration>
+          <release>${maven.compiler.release}</release>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.2.5</version>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <version>3.6.2</version>
+        <!--
+          Shade rewrites every class it packages in order to apply relocations, so it needs an ASM
+          that understands the bytecode it is reading. The version bundled with the plugin predates
+          Java 25 (class file major 69) and fails with "Unsupported class file major version 69" on
+          our own classes, not on anything we depend on. Pinned here rather than by bumping the
+          plugin alone, because the plugin's own release cadence lags new JDKs - expect to raise
+          this again at Java 26.
+        -->
+        <dependencies>
+          <dependency>
+            <groupId>org.ow2.asm</groupId>
+            <artifactId>asm</artifactId>
+            <version>9.9.1</version>
+          </dependency>
+          <dependency>
+            <groupId>org.ow2.asm</groupId>
+            <artifactId>asm-commons</artifactId>
+            <version>9.9.1</version>
+          </dependency>
+        </dependencies>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals><goal>shade</goal></goals>
+            <configuration>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <artifactSet>
+                <includes>
+                  <include>dev.anchorlight:StoneLib</include>
+                  <include>dev.dejvokep:boosted-yaml</include>
+                </includes>
+              </artifactSet>
+              <!--
+                Relocated so two plugins shading different BoostedYAML versions cannot collide.
+                StoneLib uses it to apply versioned config migrations (config-version) on disk.
+              -->
+              <relocations>
+                <relocation>
+                  <pattern>dev.dejvokep.boostedyaml</pattern>
+                  <shadedPattern>dev.anchorlight.chunkbound.libs.boostedyaml</shadedPattern>
+                </relocation>
+              </relocations>
+              <filters>
+                <filter>
+                  <artifact>dev.anchorlight:StoneLib</artifact>
+                  <excludes>
+                    <exclude>META-INF/**</exclude>
+                    <exclude>plugin.yml</exclude>
+                    <exclude>config.yml</exclude>
+                    <!--
+                      The storage module is the database path - Repository, SQLite, MySQL,
+                      connection pooling. Dropping it makes "no database, nothing leaves this
+                      world" true of the artifact and not merely of the code that calls into it.
+
+                      Flat-file state goes through StoneLib's `yaml` package instead, which has no
+                      driver behind it. Keep the two apart: pulling `storage` back in to get a
+                      YamlRepository is how the SQLite driver returns by accident.
+                    -->
+                    <exclude>dev/anchorlight/stonelib/storage/**</exclude>
+                    <exclude>dev/anchorlight/stonelib/http/**</exclude>
+                    <exclude>dev/anchorlight/stonelib/messaging/**</exclude>
+                    <exclude>dev/anchorlight/stonelib/permission/**</exclude>
+                    <exclude>dev/anchorlight/stonelib/vanish/**</exclude>
+                    <!-- Unused: no holograms and no custom rendering in this event. -->
+                    <exclude>dev/anchorlight/stonelib/hologram/**</exclude>
+                    <exclude>dev/anchorlight/stonelib/render/**</exclude>
+                  </excludes>
+                </filter>
+              </filters>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>
