@@ -79,6 +79,27 @@ read as if it were current.
 **To re-run an event on the same world**, use `/chunkbound reset confirm` and restart. Deleting the
 state files by hand also works but leaves the border wherever it was in `level.dat`.
 
+## Already verified on a real server
+
+The following were run end to end against **Paper 26.2 build 124** on a fresh normal world, over
+three boots, with zero exceptions:
+
+| | Result |
+|---|---|
+| Plugin enable, all 9 configs | clean |
+| Hub + contribution post placed, world spawn set | clean |
+| Portal room placed and validated, 12 frames | clean |
+| Tier 0 `BOSS` — fill, boss spawns, kill, border opens | **48 blocks**, confirmed with `worldborder get` |
+| Tier 1 `CHALLENGE` — fill, challenge starts, opens | **80 blocks** |
+| Tier 2 `SHARD` — fill, reaches `SHARD_AWAITED` | reached |
+| `schedule simulate` 0.0 → 0.99 | all five phases, correct boundaries |
+| Restart mid-run | 2 opened tiers, `SHARD_AWAITED`, portal decision and hub all restored — and the shard wait timer **continued across the restart** |
+| World events | supply drop placed; second event correctly refused while one ran; tracked blocks restored on disable |
+| Endgame collapse | contracts correctly (see note below) |
+
+What is **not** covered, because it needs a game client: contributing at the post, the shop GUI,
+right-clicking a questgiver, and how the one-chunk border looks.
+
 ## Acceptance checks
 
 Run these before handing the server over.

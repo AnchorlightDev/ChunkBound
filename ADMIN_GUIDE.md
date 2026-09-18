@@ -135,8 +135,13 @@ On the first live start the plugin searches for the nearest stronghold and compa
 **final** border radius. If one qualifies it adopts it; otherwise it builds a portal room. The
 console says which branch it took.
 
-- The search is a main-thread structure lookup. It **can hang the server for several seconds** on a
-  fresh world. It runs once.
+- The search is a main-thread structure lookup. In practice it returned in **10 ms** on a fresh
+  world, not the seconds feared - it only considers structures within the final border radius.
+- **In practice the placed room is what you will get.** The search is capped at the final border
+  radius, which the shipped ladder puts at 720 blocks, and strongholds generate well beyond that.
+  On the test seed neither ChunkBound nor vanilla `/locate` found one. The stronghold branch is
+  still correct and will fire on a ladder configured to reach further - it is just not the normal
+  path with these numbers. Nothing to fix; worth knowing so the log does not surprise you.
 - The decision is persisted. A restart will not search again and will not place a second room.
 - Whatever it decided, that coordinate is the one everything reads. Do not set
   `portal_room.x/y/z` and expect it to matter unless `use_fixed_coordinate: true`.

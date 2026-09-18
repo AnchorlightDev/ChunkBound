@@ -66,4 +66,15 @@ gate:
 # ---------------------------------------------------------------------
 endgame:
   collapse_before_end_seconds: 3600
+
+  # Where the ring closes to. This assumes the ladder got somewhere.
   closing_diameter: 96
+
+  # What to close to when it did NOT - a short event, a quiet server, or
+  # a community that stalled early. Without this, a fixed closing
+  # diameter WIDER than the current border means the collapse does
+  # nothing at all and the event just stops, with no ending.
+  #
+  # A fraction of wherever the border actually is, so the endgame is a
+  # set piece either way.
+  closing_fraction: 0.5

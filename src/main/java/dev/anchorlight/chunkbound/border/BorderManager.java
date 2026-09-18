@@ -298,12 +298,32 @@ public final class BorderManager {
         queue.clear();
         pendingReasons.clear();
 
-        double target = clamp(plugin.configs().border().getDouble("endgame.closing_diameter", 96.0));
         double current = currentDiameter();
+        double target = clamp(plugin.configs().border().getDouble("endgame.closing_diameter", 96.0));
+
+        /*
+         * The configured ring assumes the ladder got somewhere. If it did not - a short event, a
+         * quiet server, a community that stalled on tier two - then a fixed 96 is WIDER than the
+         * border and the collapse would quietly do nothing at all, skipping the whole ending.
+         *
+         * So fall back to a fraction of wherever the border actually is. The endgame is a set
+         * piece; it should happen whether or not the community got far.
+         */
         if (target >= current) {
-            plugin.getLogger().warning("endgame.closing_diameter (" + target
+            double fraction = Math.clamp(
+                    plugin.configs().border().getDouble("endgame.closing_fraction", 0.5), 0.1, 0.9);
+            double fallback = clamp(Math.max(minimumDiameter(), current * fraction));
+            plugin.getLogger().info("endgame.closing_diameter (" + Math.round(target)
                     + ") is not smaller than the current border (" + Math.round(current)
-                    + ") - nothing to collapse.");
+                    + ") - the ladder did not get that far. Closing to "
+                    + Math.round(fallback) + " instead (" + Math.round(fraction * 100) + "% of it).");
+            target = fallback;
+        }
+        if (target >= current) {
+            // Even a fraction cannot contract: the border is already at the configured floor.
+            plugin.getLogger().warning("Border is already at " + Math.round(current)
+                    + " and cannot contract below the minimum of " + minimumDiameter()
+                    + " - no collapse.");
             return;
         }
         collapsing = true;
