@@ -82,6 +82,10 @@ class WorldEventTest {
         int tracked() {
             return trackedBlockCount();
         }
+
+        boolean roomFor(double minFromHub, double footprint) {
+            return borderHasRoomFor(minFromHub, footprint);
+        }
     }
 
     private TestEvent event;
@@ -106,6 +110,44 @@ class WorldEventTest {
 
     private Block block(int x, int y, int z) {
         return world.getBlockAt(x, y, z);
+    }
+
+    // ---------------------------------------------------------------- room
+
+    /*
+     * A meteor cratered the hub and set the platform on fire during a live test, and nothing threw
+     * or logged. Terrain.randomInsideBorder clamps its keep-out distance to the border radius -
+     * correct in isolation, and it means the keep-out quietly stops existing once the border is
+     * small. Inside the one-chunk starting ring the usable radius is 2, so min_distance_from_hub
+     * of 32 clamped to 2 and every placement landed on the hub.
+     */
+
+    @Test
+    void theOneChunkBorderHasNoRoomForAnythingKeptAwayFromTheHub() {
+        world.getWorldBorder().setSize(16);
+
+        assertFalse(event.roomFor(32.0, 12.5),
+                "a 16-wide border cannot hold a meteor 32 blocks from the hub");
+        assertFalse(event.roomFor(50.0, 8.0),
+                "nor a spawner tower 50 blocks away");
+    }
+
+    @Test
+    void aBorderJustWideEnoughForTheKeepOutStillHasNoRoomForTheFootprint() {
+        // Usable radius is size/2 - 6. At 76 that is 32: exactly the keep-out, and nothing spare
+        // for the crater and its ejecta, which is what would reach back to the hub.
+        world.getWorldBorder().setSize(76);
+
+        assertTrue(event.roomFor(32.0, 0.0));
+        assertFalse(event.roomFor(32.0, 12.5));
+    }
+
+    @Test
+    void aWideBorderHasRoom() {
+        world.getWorldBorder().setSize(256);
+
+        assertTrue(event.roomFor(32.0, 12.5));
+        assertTrue(event.roomFor(50.0, 8.0));
     }
 
     // -------------------------------------------------------------- lifecycle

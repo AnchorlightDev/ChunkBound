@@ -234,6 +234,48 @@ public abstract class WorldEvent {
         }
     }
 
+    // ------------------------------------------------------------- placement
+
+    /**
+     * Whether the border is wide enough to put this event down clear of the hub.
+     *
+     * <p>{@code Terrain.randomInsideBorder} takes a keep-out distance around the centre and
+     * <em>clamps it to the border radius</em>. That is the only sane thing it can do on its own,
+     * but it means the keep-out silently stops being a keep-out once the border is small: inside
+     * the one-chunk starting ring the usable radius is 2, so a {@code min_distance_from_hub} of 32
+     * clamps to 2 and every placement lands two blocks from the middle of the hub.
+     *
+     * <p>Which is how a meteor cratered spawn and set the platform on fire. Nothing threw, nothing
+     * logged - the event did exactly what it was told, and what it was told had quietly become
+     * "land on the hub".
+     *
+     * <p>So an event that needs room has to ask for it rather than assume the keep-out held. The
+     * honest answer early on is that there is nowhere to put it, and it should decline.
+     *
+     * @param minFromHub how far from the hub this event must land
+     * @param footprint  how far its effects reach from that point
+     */
+    protected boolean borderHasRoomFor(double minFromHub, double footprint) {
+        World world = plugin.overworld();
+        if (world == null) {
+            return false;
+        }
+        // The same inset Terrain applies, so a placement never lands on the ring itself.
+        double usable = world.getWorldBorder().getSize() / 2.0 - 6.0;
+        return usable >= minFromHub + footprint;
+    }
+
+    /** Logs the decline and stops, for an event with nowhere to go. */
+    protected void declineForSpace(double minFromHub, double footprint) {
+        World world = plugin.overworld();
+        double size = world == null ? 0 : world.getWorldBorder().getSize();
+        plugin.getLogger().info("World event " + id + " skipped - the border is "
+                + Math.round(size) + " across, which cannot hold it " + Math.round(minFromHub)
+                + " blocks from the hub with a reach of " + Math.round(footprint)
+                + ". It would land on the hub.");
+        stop();
+    }
+
     // ------------------------------------------------------------ announcing
 
     protected void announce(String messagePath, Object... placeholders) {

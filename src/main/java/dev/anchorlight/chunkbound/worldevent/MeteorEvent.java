@@ -85,6 +85,14 @@ public final class MeteorEvent extends WorldEvent {
             return;
         }
         int depth = Math.max(1, config().getInt("crater_depth", 3));
+        double minFromHub = config().getDouble("min_distance_from_hub", 32.0);
+        // Reach, not radius: the ejecta throws debris two and a half times the crater radius, and
+        // that is what would land on the hub.
+        double footprint = Math.max(1, config().getInt("crater_radius", 5)) * 2.5;
+        if (where == null && !borderHasRoomFor(minFromHub, footprint)) {
+            declineForSpace(minFromHub, footprint);
+            return;
+        }
         Location target = where != null ? nudgeOffThinGround(where, depth)
                 : Terrain.randomInsideBorder(world,
                         config().getDouble("min_distance_from_hub", 32.0),
@@ -354,12 +362,28 @@ public final class MeteorEvent extends WorldEvent {
             }
             Block block = world.getBlockAt(spot);
             Block below = block.getRelative(0, -1, 0);
-            // Never over water, and never on something that would carry the fire somewhere.
+            // Never over water, never on something that would carry the fire, and never next to
+            // anything that would. A crater is a set piece; a forest fire in a sixteen-block
+            // border is the event burning down the only trees the server has.
             if (block.getType().isAir() && below.getType().isSolid() && !below.isLiquid()
-                    && !below.getType().isBurnable()) {
+                    && !below.getType().isBurnable() && nothingBurnableAround(block)) {
                 block.setType(Material.FIRE, false);
             }
         }
+    }
+
+    /** Whether a fire here would have nothing to spread into. */
+    private static boolean nothingBurnableAround(Block block) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (block.getRelative(dx, dy, dz).getType().isBurnable()) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
     }
 
     /** Debris thrown clear of the rim, so the mark is wider than the hole. */

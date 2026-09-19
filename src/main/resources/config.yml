@@ -37,6 +37,23 @@ worlds:
   overworld: world
 
 # ---------------------------------------------------------------------
+# VANILLA SPAWN PROTECTION
+#
+# The hub is set as the world spawn point, so vanilla spawn protection
+# lands squarely on top of the playable area. Its default radius of 16
+# is a 33x33 square; the STARTING BORDER IS SIXTEEN BLOCKS ACROSS. The
+# protected area does not overlap the event, it swallows it.
+#
+# For anyone who is not an operator that means no mining, no placing
+# and no opening the contribution barrel - so no tier 1, no border
+# expansion, no event. Staff see nothing wrong, because ops are exempt.
+#
+# Leaving this on sets settings.spawn-radius to 0 in bukkit.yml. It is
+# NOT put back if you remove the plugin.
+# ---------------------------------------------------------------------
+disable_spawn_protection: true
+
+# ---------------------------------------------------------------------
 # POINTS
 #
 # Individual progression, running alongside the shared bar.

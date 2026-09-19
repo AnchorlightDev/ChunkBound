@@ -81,9 +81,14 @@ public final class SpawnerTowerEvent extends WorldEvent {
             stop();
             return;
         }
+        double minFromHub = config().getDouble("min_distance_from_hub", 50.0);
+        // A tower pouring hostiles out on top of the hub is the worst version of this event.
+        if (where == null && !borderHasRoomFor(minFromHub, config().getDouble("radius", 8.0))) {
+            declineForSpace(minFromHub, config().getDouble("radius", 8.0));
+            return;
+        }
         Location spot = where != null ? where : Terrain.randomInsideBorder(world,
-                config().getDouble("min_distance_from_hub", 50.0),
-                config().getInt("placement_attempts", 40));
+                minFromHub, config().getInt("placement_attempts", 40));
         if (spot == null) {
             plugin.getLogger().info("Spawner tower skipped - no standable ground inside the border.");
             stop();

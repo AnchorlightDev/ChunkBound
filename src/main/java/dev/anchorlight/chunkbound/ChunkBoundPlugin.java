@@ -200,6 +200,8 @@ public final class ChunkBoundPlugin extends JavaPlugin {
             getLogger().info("Existing event state found - the border in level.dat is left as it is.");
         }
 
+        clearSpawnProtection();
+
         points.startAutosave(configs.main().getInt("autosave_seconds", 300));
         challenges.startStateGoalPolling();
         display.start();
@@ -344,6 +346,46 @@ public final class ChunkBoundPlugin extends JavaPlugin {
             contributions.saveIfDirty();
             challenges.saveIfDirty();
         }, ticks, ticks);
+    }
+
+    /**
+     * Turns off vanilla spawn protection, because the hub is world spawn.
+     *
+     * <p>{@link HubBuilding} sets the hub as the world spawn point so players arrive there. Vanilla
+     * then applies spawn protection around that point - a radius of 16 by default, which is a
+     * 33x33 square. The starting border is sixteen blocks <em>across</em>. So the protected area
+     * does not merely overlap the playable area, it swallows it whole and spills out past the ring
+     * on every side.
+     *
+     * <p>For anyone without operator status that means: no mining, no placing, and no opening the
+     * contribution barrel. Which is to say no tier 1, no border expansion, no event - while staff
+     * testing it see nothing wrong at all, because ops are exempt. It presents as "the plugin is
+     * broken for everyone but you".
+     *
+     * <p>The plugin caused this by moving world spawn, so the plugin clears it. Note that this
+     * writes {@code settings.spawn-radius} to {@code bukkit.yml} and does not put it back when the
+     * plugin is removed, which is why it is said loudly and can be turned off.
+     */
+    private void clearSpawnProtection() {
+        int radius = getServer().getSpawnRadius();
+        if (radius <= 0) {
+            return;
+        }
+        if (!configs.main().getBoolean("disable_spawn_protection", true)) {
+            getLogger().severe("Vanilla spawn protection is " + radius + " blocks and"
+                    + " disable_spawn_protection is off. The hub is world spawn, so NO PLAYER"
+                    + " without operator status can mine, build or use the contribution barrel"
+                    + " anywhere near it. The event cannot be played. This is your choice; nothing"
+                    + " has been changed.");
+            return;
+        }
+        getServer().setSpawnRadius(0);
+        getLogger().warning("Vanilla spawn protection was " + radius + " blocks around world"
+                + " spawn, which is the hub - that blocks every non-op from mining, building or"
+                + " using the contribution barrel inside the starting border. Set to 0. This"
+                + " writes settings.spawn-radius in bukkit.yml and is NOT restored when ChunkBound"
+                + " is removed; set it back by hand if you uninstall. Turn this off with"
+                + " disable_spawn_protection: false.");
     }
 
     // ------------------------------------------------------------ fresh start
