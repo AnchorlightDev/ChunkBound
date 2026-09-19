@@ -1,6 +1,7 @@
 package dev.anchorlight.chunkbound.worldevent;
 
 import dev.anchorlight.chunkbound.ChunkBoundPlugin;
+import dev.anchorlight.chunkbound.world.Ground;
 import dev.anchorlight.stonelib.loot.LootTable;
 import dev.anchorlight.stonelib.sound.Sounds;
 import dev.anchorlight.stonelib.world.Terrain;
@@ -67,32 +68,13 @@ public final class MeteorEvent extends WorldEvent {
      *
      * <p>Ice is the case that actually bit. It is solid, so it is standable, so a snowy map hands
      * back frozen lakes as perfectly good impact points - and the crater then consists entirely of
-     * removed ice, because the water beneath it is protected.
+     * removed ice, because the water beneath it is protected. Shared with the hub siting, which
+     * failed the same way over an ocean - see {@link Ground}.
      */
-    static boolean craterGround(Material material) {
-        if (material.isAir() || !material.isSolid()) {
-            return false;
-        }
-        return switch (material) {
-            case ICE, PACKED_ICE, BLUE_ICE, FROSTED_ICE, WATER, LAVA, POWDER_SNOW -> false;
-            default -> true;
-        };
-    }
-
-    /** Whether the column under {@code candidate} is solid enough, all the way down the crater. */
     private boolean solidEnough(Location candidate, int depth) {
-        World world = candidate.getWorld();
-        if (world == null) {
-            return false;
-        }
-        int x = candidate.getBlockX();
-        int z = candidate.getBlockZ();
-        for (int y = candidate.getBlockY() - 1; y >= candidate.getBlockY() - depth - 1; y--) {
-            if (!craterGround(world.getBlockAt(x, y, z).getType())) {
-                return false;
-            }
-        }
-        return true;
+        // One deeper than the crater, so the floor it leaves behind is ground too rather than the
+        // lid of whatever is below.
+        return Ground.solidBelow(candidate, depth + 1);
     }
 
     @Override

@@ -77,13 +77,13 @@ public final class HubBuilding {
             return false;
         }
         Location spawn = world.getSpawnLocation();
-        Location centre = Terrain.nearestStandable(world, spawn.getBlockX(), spawn.getBlockZ(), 24);
+        Location centre = findSite(world, spawn);
         if (centre == null) {
-            plugin.getLogger().warning("No standable ground near world spawn - putting the hub at"
-                    + " the spawn point regardless. Check it looks sane before the event.");
-            centre = Terrain.surface(world, spawn.getBlockX(), spawn.getBlockZ());
-        }
-        if (centre == null) {
+            plugin.getLogger().severe("No site for the hub within "
+                    + searchRadius() + " blocks of world spawn with enough land to hold a"
+                    + " one-chunk border. NOT placing a hub: a border centred on open water is an"
+                    + " unplayable event, not a hard one. Move the world spawn to land, or raise"
+                    + " hub.search_radius, and restart.");
             return false;
         }
         build(world, centre);
@@ -98,6 +98,65 @@ public final class HubBuilding {
         plugin.getLogger().info("Hub placed at " + Terrain.describe(hub)
                 + " and set as world spawn.");
         return true;
+    }
+
+    private int searchRadius() {
+        return Math.max(32, plugin.configs().main().getInt("hub.search_radius", 512));
+    }
+
+    /**
+     * Finds somewhere the event can actually be played.
+     *
+     * <p>The old version asked {@code Terrain.nearestStandable} for standable ground within 24
+     * blocks and, on failing, put the hub at the spawn column anyway. An ocean spawn fails both
+     * halves of that: nothing within 24 blocks of open water is standable, and the fallback then
+     * sites the hub - and therefore the centre of a one-chunk border - on the surface of the sea.
+     * Players spawn in the water with no land inside the ring, no wood, no stone and nothing to
+     * contribute. That is not a difficult start, it is a dead one.
+     *
+     * <p>Two changes. The search goes much further, because escaping an ocean takes hundreds of
+     * blocks, not twenty-four. And a candidate has to have <em>land around it</em>, not just one
+     * standable column - a rock sticking out of the sea passes the column test and is the same
+     * softlock.
+     *
+     * <p>Sampled on a stride, expanding outward, so the first site found is the nearest one that
+     * works and the scan does not load every chunk in a 512-block circle.
+     */
+    private Location findSite(World world, Location spawn) {
+        int maxRadius = searchRadius();
+        int half = Math.max(4, plugin.configs().main().getInt("hub.required_land_radius", 8));
+        double required = Math.clamp(
+                plugin.configs().main().getDouble("hub.required_land_fraction", 0.8), 0.0, 1.0);
+
+        if (suitable(world, spawn.getBlockX(), spawn.getBlockZ(), half, required)) {
+            return Terrain.surface(world, spawn.getBlockX(), spawn.getBlockZ());
+        }
+        // 16 blocks between rings: a chunk, which is the unit the event is built in, and fine
+        // enough that the hub never ends up needlessly far from where the map intended spawn.
+        for (int radius = 16; radius <= maxRadius; radius += 16) {
+            int samples = Math.max(8, radius / 4);
+            for (int i = 0; i < samples; i++) {
+                double angle = (Math.PI * 2 / samples) * i;
+                int x = (int) Math.round(spawn.getX() + Math.cos(angle) * radius);
+                int z = (int) Math.round(spawn.getZ() + Math.sin(angle) * radius);
+                if (suitable(world, x, z, half, required)) {
+                    plugin.getLogger().warning("World spawn has no land for a hub. Moved the hub "
+                            + radius + " blocks to " + x + ", " + z + " - the border and the spawn"
+                            + " point move with it.");
+                    return Terrain.surface(world, x, z);
+                }
+            }
+        }
+        return null;
+    }
+
+    /** A column with real ground under it, and enough land around it to hold the starting border. */
+    private boolean suitable(World world, int x, int z, int half, double requiredLand) {
+        Location column = Terrain.surface(world, x, z);
+        if (column == null || !Terrain.standable(column) || !Ground.solidBelow(column, 3)) {
+            return false;
+        }
+        return Ground.landFraction(world, x, z, half, 2) >= requiredLand;
     }
 
     /**

@@ -111,6 +111,25 @@ hub:
   edge_material: STONE_BRICKS
   post_material: BARREL
 
+  # WHERE the hub goes, which is also where the border is centred and
+  # where everyone spawns. It starts from world spawn and searches
+  # outward for somewhere the event can actually be played.
+  #
+  # An ocean spawn is the case that forced this. The search used to
+  # give up after 24 blocks and put the hub at the spawn column
+  # regardless, which centres a one-chunk border on open water: players
+  # spawn swimming, there is no land inside the ring, and there is no
+  # wood, no stone and nothing to contribute. Not a hard start - a dead
+  # one. Escaping an ocean takes hundreds of blocks, not twenty-four.
+  search_radius: 512
+
+  # A single standable column is not enough: a rock sticking out of the
+  # sea passes that test and is the same softlock. A candidate has to
+  # have this much land in the square around it, which is roughly the
+  # footprint the starting border will cover.
+  required_land_radius: 8
+  required_land_fraction: 0.8
+
 # ---------------------------------------------------------------------
 # THE END PORTAL
 #

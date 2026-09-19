@@ -177,13 +177,20 @@ public final class ChunkBoundPlugin extends JavaPlugin {
 
         if (isFreshStart()) {
             getLogger().info("Fresh event start detected - applying the starting border.");
-            hubBuilding.placeIfMissing();
-            // Only claim the event has started if the border actually went on. Marking it
-            // regardless means one boot with the overworld not yet loaded burns the single
-            // opportunity to apply it, and every later boot takes the "leave it as it is" branch
-            // over a border that was never set.
-            if (border.applyStartingBorder()) {
+            // Only claim the event has started if the world was actually prepared. Marking it
+            // regardless means one bad boot burns the single opportunity to do this, and every
+            // later boot takes the "leave it as it is" branch over a world that was never set up.
+            //
+            // The hub has to come first and has to succeed: the border is centred on it, and
+            // hubLocation() falls back to world spawn, so applying a border before knowing the hub
+            // is real would centre a one-chunk ring on whatever the map gave us - an ocean, in the
+            // case that prompted this.
+            boolean hubReady = hubBuilding.placeIfMissing() || hubBuilding.placed();
+            if (hubReady && border.applyStartingBorder()) {
                 markStarted();
+            } else if (!hubReady) {
+                getLogger().severe("Starting border NOT applied - there is no hub to centre it on."
+                        + " The event is not being marked as started; see the hub message above.");
             } else {
                 getLogger().severe("Starting border NOT applied - the overworld was missing. The"
                         + " event is not being marked as started; fix worlds.overworld in"
