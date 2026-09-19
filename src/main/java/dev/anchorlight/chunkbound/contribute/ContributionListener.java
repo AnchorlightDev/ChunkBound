@@ -78,13 +78,21 @@ public final class ContributionListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onBreak(BlockBreakEvent event) {
         Location location = event.getBlock().getLocation();
-        if (!plugin.contributionPost().isPost(location)) {
+        boolean post = plugin.contributionPost().isPost(location);
+        boolean platform = plugin.hubBuilding().isPlatform(location);
+        if (!post && !platform) {
             return;
         }
         if (event.getPlayer().hasPermission("chunkbound.admin")) {
+            // Staff keep the ability to take the hub apart, but silently letting it happen is how
+            // an event ends up with a turn-in point nobody can click and nobody noticed breaking.
+            plugin.getLogger().warning("STAFF: " + event.getPlayer().getName() + " broke the "
+                    + (post ? "contribution post" : "hub platform") + ". It will be put back on"
+                    + " the next upkeep tick; use /chunkbound post set to move it properly.");
             return;
         }
         event.setCancelled(true);
-        plugin.messages().sendNamed(event.getPlayer(), "contribute.post_protected");
+        plugin.messages().sendNamed(event.getPlayer(),
+                post ? "contribute.post_protected" : "contribute.platform_protected");
     }
 }

@@ -111,6 +111,20 @@ hub:
   edge_material: STONE_BRICKS
   post_material: BARREL
 
+  # Stops players mining the platform out from under the post.
+  #
+  # This protects the EXACT blocks of the floor disc, not a bubble
+  # around the hub. A radius would be the obvious way to write it and
+  # would be a disaster: the starting border is sixteen blocks across,
+  # so a bubble big enough to cover the platform covers most of the
+  # chunk everyone is standing in, and nobody could mine the dirt and
+  # cobblestone that tier 1 asks for.
+  #
+  # Staff bypass it, and the upkeep tick puts back anything that goes
+  # missing anyway - including the post, whose location survives in
+  # state.yml whether or not the block does.
+  protect_platform: true
+
   # WHERE the hub goes, which is also where the border is centred and
   # where everyone spawns. It starts from world spawn and searches
   # outward for somewhere the event can actually be played.

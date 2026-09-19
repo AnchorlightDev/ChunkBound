@@ -118,6 +118,7 @@ contribute:
   post_hint: "<dark_gray>The contribution post is at <x>, <y>, <z>."
   usage_hint: "<dark_gray>/contribute all  -  hand in everything useful"
   post_protected: "<red>That is the contribution post. It stays where it is."
+  platform_protected: "<red>The hub platform stays put."
   payout_share: "<green>+<points> points <gray>for <white><units></white> units toward <white><tier></white>. <dark_gray>(<balance> total)"
   payout_flat: "<green>+<points> <gray>for the tier. <dark_gray>(<balance>)"
 

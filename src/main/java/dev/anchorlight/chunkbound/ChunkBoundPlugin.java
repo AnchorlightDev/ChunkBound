@@ -333,6 +333,14 @@ public final class ChunkBoundPlugin extends JavaPlugin {
             }
             challengeListener.pollStateTriggers();
             portal.syncFrameGoal();
+            // The hub is load-bearing: the post is how every tier is filled and the platform is
+            // what it stands on. Protection covers players, so this covers everything else -
+            // staff, explosions, and the plugin's own world events.
+            contributionPost.ensureIntact();
+            int repaired = hubBuilding.repairPlatform();
+            if (repaired > 0) {
+                getLogger().info("Hub platform repaired: " + repaired + " block(s).");
+            }
             contributions.saveIfDirty();
             challenges.saveIfDirty();
         }, ticks, ticks);

@@ -212,6 +212,70 @@ public final class HubBuilding {
         return material;
     }
 
+    /**
+     * Whether a block is part of the hub platform, and so must not be mined.
+     *
+     * <p>Deliberately the <em>exact</em> blocks rather than a bubble around the hub. A protection
+     * radius would be the obvious implementation and would be catastrophic here: the starting
+     * border is sixteen blocks across, so a bubble big enough to cover the platform covers most of
+     * the chunk the whole server is standing in, and nobody could mine the dirt and cobblestone
+     * that tier 1 asks for. The floor disc and the post, and nothing else.
+     */
+    public boolean isPlatform(Location location) {
+        if (hub == null || location == null || location.getWorld() == null
+                || !location.getWorld().equals(hub.getWorld())) {
+            return false;
+        }
+        if (!plugin.configs().main().getBoolean("hub.protect_platform", true)) {
+            return false;
+        }
+        if (location.getBlockY() != hub.getBlockY() - 1) {
+            return false;
+        }
+        int radius = Math.max(2, plugin.configs().main().getInt("hub.platform_radius", 4));
+        int dx = location.getBlockX() - hub.getBlockX();
+        int dz = location.getBlockZ() - hub.getBlockZ();
+        return dx * dx + dz * dz <= radius * radius;
+    }
+
+    /**
+     * Puts the platform back if part of it has gone.
+     *
+     * <p>Protection stops players; it does not stop staff, an explosion the plugin itself set off,
+     * or a world edit. Rebuilding the floor is cheap and the alternative is a hub with holes in it
+     * that nobody notices until the post falls through one.
+     *
+     * @return how many blocks were replaced
+     */
+    public int repairPlatform() {
+        World world = plugin.overworld();
+        if (world == null || hub == null) {
+            return 0;
+        }
+        int radius = Math.max(2, plugin.configs().main().getInt("hub.platform_radius", 4));
+        Material floor = material(plugin.configs().main()
+                .getString("hub.floor_material", "SMOOTH_STONE"), Material.SMOOTH_STONE);
+        Material edge = material(plugin.configs().main()
+                .getString("hub.edge_material", "STONE_BRICKS"), Material.STONE_BRICKS);
+        int baseY = hub.getBlockY() - 1;
+        int repaired = 0;
+        for (int x = -radius; x <= radius; x++) {
+            for (int z = -radius; z <= radius; z++) {
+                if (x * x + z * z > radius * radius) {
+                    continue;
+                }
+                Block block = world.getBlockAt(hub.getBlockX() + x, baseY, hub.getBlockZ() + z);
+                if (!block.getType().isAir()) {
+                    continue;
+                }
+                boolean rim = x * x + z * z > (radius - 1) * (radius - 1);
+                block.setType(rim ? edge : floor, false);
+                repaired++;
+            }
+        }
+        return repaired;
+    }
+
     /** Staff reset, so a fresh event can place a hub again. */
     public void reset() {
         hub = null;

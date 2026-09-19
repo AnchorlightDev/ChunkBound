@@ -8,6 +8,7 @@ import dev.anchorlight.stonelib.yaml.YamlStore;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.block.Block;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 
@@ -60,6 +61,43 @@ public final class ContributionPost {
 
     public Location post() {
         return post == null ? null : post.clone();
+    }
+
+    /**
+     * Puts the post block back if it is gone.
+     *
+     * <p>The location survives in {@code state.yml} whether or not the block does, so a broken
+     * barrel does not clear the post - it orphans it. Players then have a turn-in point that the
+     * plugin still believes in and they cannot click, on the one mechanic the entire tier pipeline
+     * runs through. Staff are allowed to break it, and that is fine as long as it comes back.
+     *
+     * @return true when something was replaced
+     */
+    public boolean ensureIntact() {
+        if (post == null || post.getWorld() == null) {
+            return false;
+        }
+        Material wanted = Material.matchMaterial(plugin.configs().main()
+                .getString("hub.post_material", "BARREL"));
+        if (wanted == null) {
+            return false;
+        }
+        Block block = post.getBlock();
+        if (block.getType() == wanted) {
+            return false;
+        }
+        // Only replace air or something that has clearly taken its place. Refusing to overwrite a
+        // chest somebody put there deliberately is worth the one case it misses.
+        if (!block.getType().isAir() && block.getType() != Material.BARREL) {
+            plugin.getLogger().warning("The contribution post at " + describe(post) + " is a "
+                    + block.getType() + ", not a " + wanted + ". Left alone - move the post with"
+                    + " /chunkbound post set if that is wrong.");
+            return false;
+        }
+        block.setType(wanted, false);
+        plugin.getLogger().info("Contribution post at " + describe(post) + " was missing - put"
+                + " back.");
+        return true;
     }
 
     public boolean isPost(Location location) {
