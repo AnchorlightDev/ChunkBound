@@ -112,11 +112,15 @@ public final class BorderManager {
     /**
      * Applies the starting border. The border lives in {@code level.dat} and survives restarts, so
      * this runs only on a fresh event start or an explicit staff reset - never on every boot.
+     *
+     * @return {@code false} when the overworld was missing and nothing was applied. The caller must
+     *     not record the event as started on a {@code false}, or the one boot where the world was
+     *     not loaded yet would permanently consume the only chance to set the border.
      */
-    public void applyStartingBorder() {
+    public boolean applyStartingBorder() {
         World world = world();
         if (world == null) {
-            return;
+            return false;
         }
         WorldBorder border = world.getWorldBorder();
         Location hub = plugin.hubLocation();
@@ -130,6 +134,7 @@ public final class BorderManager {
         collapsing = false;
         plugin.getLogger().info("Border reset to diameter " + border.getSize()
                 + " centred on " + describe(border.getCenter()) + ".");
+        return true;
     }
 
     /** The held pre-event state: tier 0, so the world is not sitting at a late diameter. */
@@ -151,32 +156,102 @@ public final class BorderManager {
     /**
      * Startup fast-forward.
      *
-     * <p>The border normally survives a restart intact in {@code level.dat}. If it has drifted
-     * below what the opened tiers entitle players to, it is restored without animation or
-     * announcement - this is a correction, not an expansion.
+     * <p>The border normally survives a restart intact in {@code level.dat}, so this is a
+     * correction rather than an expansion: no animation, no announcement.
+     *
+     * <p>It corrects in <strong>both</strong> directions, and the downward case is the one that
+     * matters. A border wider than the ladder entitles cannot happen through any path the plugin
+     * owns, so it means the plugin never got to set it - a world swapped underneath a surviving
+     * {@code state.yml}, a {@code level.dat} reset, or an earlier boot where the overworld was not
+     * loaded when {@link #applyStartingBorder()} ran. The old version only ever raised the border,
+     * so that server spent the whole event at the vanilla 59,999,968 with the headline mechanic
+     * simply absent, and the console said nothing about it.
+     *
+     * <p>Tier 0 is the other half of that hole: with no tiers opened yet there is still an
+     * entitlement - the starting diameter - so an empty set is not a reason to skip the check.
      */
     public void restoreForOpenedTiers(Set<Integer> openedTiers, TierLadder ladder) {
         World world = world();
-        if (world == null || openedTiers.isEmpty()) {
+        if (world == null) {
             return;
         }
-        double entitled = 0;
+        // Tier 0 entitles the starting diameter, so this is the floor, not zero.
+        double entitled = plugin.configs().border().getDouble("starting_diameter", 16.0);
         for (int index : openedTiers) {
             Tier tier = ladder.at(index);
             if (tier != null) {
                 entitled = Math.max(entitled, tier.diameter());
             }
         }
-        if (entitled <= 0) {
-            return;
-        }
         double target = clamp(entitled);
-        if (world.getWorldBorder().getSize() >= target - 0.5) {
+        double current = world.getWorldBorder().getSize();
+        if (Math.abs(current - target) <= 0.5) {
             return;
         }
+        if (current < target) {
+            world.getWorldBorder().setSize(target);
+            plugin.getLogger().info("Fast-forward: border restored to " + Math.round(target)
+                    + " for " + openedTiers.size() + " opened tier(s), silently.");
+            return;
+        }
+        plugin.getLogger().warning("Border was " + Math.round(current) + " but the ladder only"
+                + " entitles " + Math.round(target) + " (" + openedTiers.size() + " tier(s) opened)."
+                + " Nothing in the plugin widens the border on its own, so it was never applied to"
+                + " this world - correcting it now. If this world was replaced, run"
+                + " /chunkbound reset confirm so the rest of the event state matches it.");
+        Location hub = plugin.hubLocation();
+        world.getWorldBorder().setCenter(hub == null ? world.getSpawnLocation() : hub);
         world.getWorldBorder().setSize(target);
-        plugin.getLogger().info("Fast-forward: border restored to " + Math.round(target)
-                + " for " + openedTiers.size() + " opened tier(s), silently.");
+        world.getWorldBorder().setWarningDistance(
+                plugin.configs().border().getInt("warning_distance", 4));
+        world.getWorldBorder().setDamageAmount(
+                plugin.configs().border().getDouble("damage_amount", 0.5));
+        world.getWorldBorder().setDamageBuffer(
+                plugin.configs().border().getDouble("damage_buffer", 2.0));
+        rescueStranded(world);
+    }
+
+    /**
+     * Pulls anyone the correction just left outside back to the hub.
+     *
+     * <p>Narrowing from the vanilla maximum to one chunk can strand a player thirty thousand blocks
+     * out, where the border deals damage they cannot walk away from. Whoever was exploring an
+     * unbordered world did nothing wrong, so they get moved rather than killed.
+     */
+    private void rescueStranded(World world) {
+        WorldBorder border = world.getWorldBorder();
+        Location centre = border.getCenter();
+        double half = border.getSize() / 2.0;
+        Location hub = plugin.hubLocation();
+        Location destination = hub == null ? world.getSpawnLocation() : hub;
+        for (var player : Bukkit.getOnlinePlayers()) {
+            Location at = player.getLocation();
+            if (!world.equals(at.getWorld())) {
+                continue;
+            }
+            if (Math.abs(at.getX() - centre.getX()) <= half
+                    && Math.abs(at.getZ() - centre.getZ()) <= half) {
+                continue;
+            }
+            player.teleport(destination);
+            plugin.getLogger().info("Border correction left " + player.getName()
+                    + " outside - moved to the hub.");
+        }
+    }
+
+    /**
+     * Staff re-apply: put the border back to what the opened tiers entitle, right now.
+     *
+     * <p>Exists because the only other way to recover a border that was never applied was
+     * {@code /chunkbound reset confirm}, which also wipes points, contributions and the ladder -
+     * far too much to pay for a border that is merely the wrong size.
+     */
+    public void reapply(Set<Integer> openedTiers, TierLadder ladder) {
+        cancelAnimation();
+        queue.clear();
+        pendingReasons.clear();
+        collapsing = false;
+        restoreForOpenedTiers(openedTiers, ladder);
     }
 
     // ------------------------------------------------------------------ reads

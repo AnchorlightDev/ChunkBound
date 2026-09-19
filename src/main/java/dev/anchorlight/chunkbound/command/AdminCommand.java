@@ -54,6 +54,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         router.register(new Event());
         router.register(new Points());
         router.register(new Villages());
+        router.register(new BorderCommand());
         router.register(new Reload());
         router.register(new Reset());
     }
@@ -709,6 +710,96 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
         @Override
         public List<String> tabComplete(CommandSender sender, String[] args) {
             return args.length == 1 ? List.of("list", "discover", "adopt") : List.of();
+        }
+    }
+
+    // ------------------------------------------------------------------ border
+
+    /**
+     * The border, on its own.
+     *
+     * <p>Before this existed the only way to repair a border that had never been applied was
+     * {@code /chunkbound reset confirm}, which also wipes points, contributions, the shop and the
+     * ladder. That is an absurd price for a ring that is the wrong size, and mid-event it is not a
+     * price anyone can pay at all.
+     */
+    private final class BorderCommand implements SubCommand {
+
+        @Override
+        public String getName() {
+            return "border";
+        }
+
+        @Override
+        public String getPermission() {
+            return "chunkbound.admin";
+        }
+
+        @Override
+        public String getUsage() {
+            return "/chunkbound border <info|reapply|set <diameter> [seconds]>";
+        }
+
+        @Override
+        public String getDescription() {
+            return "Inspect, repair or override the world border.";
+        }
+
+        @Override
+        public void execute(CommandSender sender, String[] args) {
+            String action = args.length == 0 ? "info" : args[0].toLowerCase(Locale.ROOT);
+            switch (action) {
+                case "info" -> info(sender);
+                case "reapply" -> {
+                    plugin.gates().reapplyBorder();
+                    send(sender, "<green>Border re-applied from the opened tiers.");
+                    info(sender);
+                }
+                case "set" -> set(sender, args);
+                default -> send(sender, "<red>Usage: " + getUsage());
+            }
+        }
+
+        private void info(CommandSender sender) {
+            String world = plugin.configs().main().getString("worlds.overworld", "world");
+            boolean loaded = Bukkit.getWorld(world) != null;
+            send(sender, "<gray>World: <white>" + world
+                    + (loaded ? "" : " <red>(NOT LOADED - the border cannot be set)"));
+            send(sender, "<gray>Diameter: <white>" + Math.round(plugin.border().currentDiameter())
+                    + (plugin.border().expanding()
+                    ? " <gray>-> <white>" + Math.round(plugin.border().animatingTo()) : "")
+                    + (plugin.border().collapsing() ? " <red>(collapsing)" : ""));
+            send(sender, "<gray>Tiers opened: <white>" + plugin.gates().openedTierCount()
+                    + "/" + plugin.ladder().size());
+        }
+
+        private void set(CommandSender sender, String[] args) {
+            if (args.length < 2) {
+                send(sender, "<red>Usage: /chunkbound border set <diameter> [seconds]");
+                return;
+            }
+            double diameter;
+            int seconds = 0;
+            try {
+                diameter = Double.parseDouble(args[1]);
+                if (args.length > 2) {
+                    seconds = Integer.parseInt(args[2]);
+                }
+            } catch (NumberFormatException ex) {
+                send(sender, "<red>Not a number.");
+                return;
+            }
+            plugin.border().manualSet(diameter, seconds);
+            plugin.getLogger().warning("STAFF OVERRIDE: border set to " + diameter + " over "
+                    + seconds + "s by " + sender.getName()
+                    + ". The ladder will still move it on the next tier.");
+            send(sender, "<yellow>Border set to <white>" + Math.round(diameter)
+                    + "<yellow>. The ladder still owns it from the next tier on.");
+        }
+
+        @Override
+        public List<String> tabComplete(CommandSender sender, String[] args) {
+            return args.length == 1 ? List.of("info", "reapply", "set") : List.of();
         }
     }
 

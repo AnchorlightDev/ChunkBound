@@ -7,7 +7,8 @@ Written for: whoever is running the ChunkBound test event.
 | | |
 |---|---|
 | Server | Paper **26.2** (what CFC runs) |
-| Java | **25** |
+| Java to run | **21+** |
+| JDK to build | **25** |
 | Plugin jar | `target/ChunkBound-1.0.0.jar` (~890 KB, shaded) |
 | Soft depend | RallyPoint — optional, skipped silently if absent |
 
@@ -18,13 +19,14 @@ installed before ChunkBound will resolve.
 
 ```bash
 cd StoneLib
-mvn install                    # installs 2.2.0 into ~/.m2
+mvn install                    # installs 2.2.1 into ~/.m2
 
 cd ../ChunkBound
 mvn package                    # -> target/ChunkBound-1.0.0.jar
 ```
 
-Both build with JDK 25. `mvn -o` works once the dependencies are cached.
+Both build with JDK 25 and both **emit Java 21 bytecode**, so the jars load on a Java 21
+server. `mvn -o` works once the dependencies are cached.
 
 ### If the shade step fails
 
@@ -119,9 +121,11 @@ Run these before handing the server over.
 
 ## A note on StoneLib versions
 
-RuinRun uses StoneLib **1.3** (`dev.anchorlight.StoneLib`, Java 21). ChunkBound uses **2.2.0**
-(`dev.anchorlight.stonelib`, Java 25). The package was renamed at 1.4 and the bytecode target moved
-at the same time, so the two lineages cannot meet.
+RuinRun uses StoneLib **1.3** (`dev.anchorlight.StoneLib`). ChunkBound uses **2.2.1**
+(`dev.anchorlight.stonelib`). The package was renamed at 1.4, so the two lineages still cannot
+meet — but note the *bytecode* barrier is gone: 1.4 through 2.2.0 emitted Java 25, and 2.2.1 drops
+back to Java 21. Only the package rename separates them now, which is an import change rather than
+a platform one.
 
 That is fine, and it is deliberate: RuinRun is frozen on 1.3 and keeps building untouched, which is
 what makes "bump the shared library without breaking the other plugin" true here. **Do not try to

@@ -8,10 +8,17 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+
 /** Tracking who is playing, the join grant, and the death penalty. */
 public final class PointsListener implements Listener {
 
     private final ChunkBoundPlugin plugin;
+
+    /** Who has already been told that deaths are free this session. See {@link #onDeath}. */
+    private final Set<UUID> toldAboutFreeDeaths = new HashSet<>();
 
     public PointsListener(ChunkBoundPlugin plugin) {
         this.plugin = plugin;
@@ -60,6 +67,7 @@ public final class PointsListener implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         plugin.display().removePlayer(event.getPlayer());
         plugin.bars().forget(event.getPlayer().getUniqueId());
+        toldAboutFreeDeaths.remove(event.getPlayer().getUniqueId());
     }
 
     @EventHandler
@@ -69,7 +77,10 @@ public final class PointsListener implements Listener {
         if (lost > 0) {
             plugin.messages().sendNamed(player, "points.death_penalty",
                     "points", lost, "balance", plugin.points().balance(player.getUniqueId()));
-        } else if (plugin.schedule().live()) {
+        } else if (plugin.schedule().live() && toldAboutFreeDeaths.add(player.getUniqueId())) {
+            // Once per session. It is reassurance about the rules, not news, and repeating it on
+            // every death during the grace period turns a run of bad luck into a wall of identical
+            // grey lines - exactly when the player most wants to read what actually killed them.
             plugin.messages().sendNamed(player, "points.death_free");
         }
     }

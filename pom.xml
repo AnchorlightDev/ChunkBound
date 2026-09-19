@@ -11,8 +11,20 @@
   <name>ChunkBound</name>
 
   <properties>
-    <java.version>25</java.version>
-    <maven.compiler.release>25</maven.compiler.release>
+    <!--
+      Compiled for Java 21, built with JDK 25. Those are different questions.
+
+      The release target is what the jar EMITS, and it decides the oldest JVM that can load it.
+      Nothing in this plugin needs anything newer than 21, and pinning 25 would mean the jar
+      refuses to load on a Java 21 server with UnsupportedClassVersionError before a single line
+      of it runs. StoneLib learned this the hard way when a Java 25 build of it took down a Java 21
+      proxy - see the note in its pom.
+
+      Building still needs JDK 25, because paper-api 26.2 is itself Java 25 and javac has to be
+      able to READ it. It happily reads newer class files and emits 21-compatible bytecode.
+    -->
+    <java.version>21</java.version>
+    <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
     <!--
@@ -23,15 +35,16 @@
     <paper.version>26.2.build.123-stable</paper.version>
 
     <!--
-      2.2.0 adds the modules this plugin was built against: clock, scaling, shop, yaml, world,
-      sound, and the persistent-data tagging on ItemBuilder.
+      2.2.x adds the modules this plugin was built against: clock, scaling, shop, yaml, world,
+      sound, and the persistent-data tagging on ItemBuilder. 2.2.1 drops StoneLib's own bytecode
+      target back to Java 21, which is why this plugin can target 21 as well.
 
       RuinRun stays pinned to StoneLib 1.3 and is deliberately NOT moved. 1.3 is a different
       package (dev.anchorlight.StoneLib, renamed to lower-case at 1.4) built for Java 21, so
       "bump the shared library and leave the other plugin alone" is only true because the two
       lineages never meet. Do not try to move RuinRun onto 2.x as part of a ChunkBound change.
     -->
-    <stonelib.version>2.2.0</stonelib.version>
+    <stonelib.version>2.2.1</stonelib.version>
   </properties>
 
   <repositories>

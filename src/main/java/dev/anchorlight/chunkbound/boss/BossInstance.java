@@ -21,6 +21,7 @@ import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Skeleton;
 import org.bukkit.entity.SmallFireball;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -31,6 +32,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -56,6 +58,12 @@ import java.util.UUID;
  */
 public final class BossInstance {
 
+    /**
+     * Ticks of confirmed absence before a boss counts as defeated by disappearance. The tick runs
+     * every half second, so this is two seconds.
+     */
+    private static final int GONE_CONFIRM_TICKS = 4;
+
     private final ChunkBoundPlugin plugin;
     private final BossDefinition definition;
     private final Location spawnPoint;
@@ -64,6 +72,22 @@ public final class BossInstance {
     private final List<UUID> members = new ArrayList<>();
     private final List<UUID> minions = new ArrayList<>();
     private final Map<UUID, Integer> campTicks = new HashMap<>();
+
+    /**
+     * Where each member was last actually observed.
+     *
+     * <p>{@link Bukkit#getEntity(UUID)} returns null for an entity in an unloaded chunk exactly as
+     * it does for one that no longer exists, and the boss is persistent precisely so it survives
+     * that. Without a last-known position there is no way to tell "gone" from "not loaded right
+     * now", and the tick read the second as the first.
+     */
+    private final Map<UUID, Location> lastSeen = new HashMap<>();
+
+    /** Last time each chatter line was sent, so a repeating mechanic does not repeat in chat. */
+    private final Map<String, Long> lastChatter = new HashMap<>();
+
+    /** Consecutive ticks on which every member has been confirmed gone. See {@link #tick()}. */
+    private int goneTicks;
 
     /** The radius-scoped bossbar, keyed in the plugin's shared bar service. */
     private final String barId;
@@ -131,10 +155,46 @@ public final class BossInstance {
         for (UUID uuid : members) {
             Entity entity = Bukkit.getEntity(uuid);
             if (entity instanceof LivingEntity living && !living.isDead()) {
+                lastSeen.put(uuid, living.getLocation());
                 out.add(living);
             }
         }
         return out;
+    }
+
+    /**
+     * True only when every member is <em>confirmed</em> gone - not merely unresolvable.
+     *
+     * <p>A member that will not resolve is only treated as gone if the chunk it was last seen in is
+     * loaded, because then the server would have handed it back if it still existed. If that chunk
+     * is unloaded the boss is simply out of view: still alive, still hostile, and about to be
+     * handed back the moment somebody walks over.
+     *
+     * <p>This is what declared the Hollow King slain while it was still killing people. The boss
+     * wandered out of any loaded chunk, {@code members()} came back empty, the tick read that as a
+     * death and paid everyone out - then {@link #cleanup()} iterated the same empty list and
+     * removed nothing, so the "dead" boss walked back in.
+     */
+    private boolean membersConfirmedGone() {
+        for (UUID uuid : members) {
+            Entity entity = Bukkit.getEntity(uuid);
+            if (entity != null && !entity.isDead()) {
+                return false;
+            }
+            if (entity != null) {
+                continue; // resolved and dead: genuinely gone.
+            }
+            Location where = lastSeen.get(uuid);
+            if (where == null || where.getWorld() == null) {
+                // Never observed at all - assume loading, not death. A boss that really has gone
+                // is still reaped by the leash and the deadlock valve.
+                return false;
+            }
+            if (!where.getWorld().isChunkLoaded(where.getBlockX() >> 4, where.getBlockZ() >> 4)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public boolean owns(Entity entity) {
@@ -194,7 +254,94 @@ public final class BossInstance {
             speed.setBaseValue(speed.getBaseValue() * definition.speedMultiplier());
         }
         members.add(living.getUniqueId());
+        lastSeen.put(living.getUniqueId(), living.getLocation());
+        protectFromDaylight(living);
         return living;
+    }
+
+    /**
+     * Stops an undead boss burning away in the sun.
+     *
+     * <p>Zombies, skeletons and their kin ignite at sunrise, which for a <em>gate</em> boss is not
+     * a difficulty knob - it is the fight resolving itself while nobody is looking. The tier is a
+     * hard dependency for the border, so a boss that quietly cooked to death at dawn hands the ring
+     * to a community that never swung at it, and a boss that burns down to a sliver makes the same
+     * fight trivial or impossible depending on the hour it happened to spawn.
+     *
+     * <p>Two ways to stop it, both in config:
+     * <ul>
+     *   <li>{@code HELMET} - a genuine vanilla helmet, unbreakable and undroppable. Reads as
+     *       deliberate in game, and other mobs already do it.</li>
+     *   <li>{@code IMMUNE} - fire ticks cleared on the half-second tick. Invisible, and also covers
+     *       lava and a fire aspect sword, which a helmet does not.</li>
+     * </ul>
+     * {@code BURN} keeps vanilla behaviour for anyone who wants it.
+     */
+    private void protectFromDaylight(LivingEntity living) {
+        if (daylightRule() != DaylightRule.HELMET || !burnsInDaylight(living.getType())) {
+            return;
+        }
+        var equipment = living.getEquipment();
+        if (equipment == null || equipment.getHelmet() != null) {
+            return;
+        }
+        String material = definition.raw().getString("daylight_helmet",
+                plugin.configs().bosses().getString("daylight_helmet", "IRON_HELMET"));
+        Material type = Material.matchMaterial(material == null ? "" : material);
+        if (type == null) {
+            plugin.getLogger().warning("Boss " + definition.id() + ": daylight_helmet '" + material
+                    + "' is not a material - falling back to IRON_HELMET.");
+            type = Material.IRON_HELMET;
+        }
+        ItemStack helmet = new ItemStack(type);
+        var meta = helmet.getItemMeta();
+        if (meta != null) {
+            // Without this the helmet burns through in a few minutes and the boss starts cooking
+            // anyway, which is worse than not fitting one: it depends on how long the fight ran.
+            meta.setUnbreakable(true);
+            helmet.setItemMeta(meta);
+        }
+        equipment.setHelmet(helmet);
+        // A boss that drops its own helmet is a free armour piece for standing near it.
+        equipment.setHelmetDropChance(0f);
+    }
+
+    /**
+     * Whether this mob would actually catch fire at sunrise.
+     *
+     * <p>Only the ones that burn get a helmet. Fitting one to the Warden or the Ravagers would be
+     * armour on a mob that was never in danger - visible in game, and confusing about what the
+     * helmet is for. Note the omissions: a wither skeleton, a husk and a zombified piglin are all
+     * undead and none of them burn, so an "is it undead" test would be wrong in both directions.
+     */
+    private static boolean burnsInDaylight(EntityType type) {
+        return switch (type) {
+            case ZOMBIE, ZOMBIE_VILLAGER, DROWNED, SKELETON, STRAY, BOGGED, PHANTOM -> true;
+            default -> false;
+        };
+    }
+
+    /** How this boss should be kept from burning. Per-boss, falling back to the file-wide default. */
+    private DaylightRule daylightRule() {
+        String configured = definition.raw().getString("daylight",
+                plugin.configs().bosses().getString("daylight_default", "HELMET"));
+        try {
+            return DaylightRule.valueOf(configured.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException | NullPointerException ex) {
+            plugin.getLogger().warning("Boss " + definition.id() + ": daylight '" + configured
+                    + "' is not one of BURN, HELMET, IMMUNE - using HELMET.");
+            return DaylightRule.HELMET;
+        }
+    }
+
+    /** What to do about a boss that would otherwise burn in daylight. */
+    private enum DaylightRule {
+        /** Vanilla. The boss burns. */
+        BURN,
+        /** An unbreakable, undroppable helmet - vanilla's own answer. */
+        HELMET,
+        /** Fire ticks cleared every tick: covers lava and fire aspect too, not just the sun. */
+        IMMUNE
     }
 
     private static double maxHealth(LivingEntity entity) {
@@ -239,8 +386,23 @@ public final class BossInstance {
     private void tick() {
         List<LivingEntity> live = members();
         if (live.isEmpty()) {
+            if (!membersConfirmedGone()) {
+                // Out of view, not dead. Say nothing and wait for the chunk to come back.
+                goneTicks = 0;
+                return;
+            }
+            // Confirmed over two seconds rather than on one tick, so a member mid-teleport between
+            // worlds is not paid out as a kill.
+            if (++goneTicks < GONE_CONFIRM_TICKS) {
+                return;
+            }
             onDefeated(null);
             return;
+        }
+        goneTicks = 0;
+        if (daylightRule() == DaylightRule.IMMUNE) {
+            live.forEach(member -> member.setFireTicks(0));
+            liveMinions().forEach(minion -> minion.setFireTicks(0));
         }
         updateBossBar(live);
         auras();
@@ -337,11 +499,13 @@ public final class BossInstance {
                 skeleton.setRemoveWhenFarAway(false);
                 skeleton.getPersistentDataContainer().set(BossManager.bossKey(plugin),
                         PersistentDataType.STRING, definition.id() + "_guard");
+                // Guards burn at dawn like anything else undead, and for HEAL_WHILE_GUARDED that
+                // silently decides the fight: the boss stops healing because the sun came up.
+                protectFromDaylight(skeleton);
                 minions.add(skeleton.getUniqueId());
             }
         }
-        plugin.messages().sendNamed(Bukkit.getServer(), "boss.guards_summoned",
-                "name", definition.plainName());
+        chatter("boss.guards_summoned", 20_000L, "name", definition.plainName());
     }
 
     private void healWhileGuarded(List<LivingEntity> live) {
@@ -419,8 +583,8 @@ public final class BossInstance {
             for (LivingEntity member : live) {
                 if (member.getLocation().distance(spawnPoint) > rules.leashDistance()) {
                     member.teleport(spawnPoint);
-                    plugin.messages().sendNamed(Bukkit.getServer(), "boss.leashed",
-                            "name", definition.plainName());
+                    // Once per leash event, not once per pack member per tick.
+                    chatter("boss.leashed", 30_000L, "name", definition.plainName());
                 }
             }
         }
@@ -484,8 +648,7 @@ public final class BossInstance {
         stuckTicks = 0;
         if (definition.raw().getBoolean("stuck_teleports", true)) {
             live.forEach(member -> member.teleport(nearest.getLocation()));
-            plugin.messages().sendNamed(Bukkit.getServer(), "boss.unstuck",
-                    "name", definition.plainName());
+            chatter("boss.unstuck", 30_000L, "name", definition.plainName());
         } else {
             breakSurroundings(at);
         }
@@ -787,13 +950,38 @@ public final class BossInstance {
                 }
             }
             if (!members().isEmpty()) {
-                plugin.messages().sendNamed(Bukkit.getServer(), "boss.pack_enraged",
-                        "name", definition.plainName());
+                chatter("boss.pack_enraged", 10_000L, "name", definition.plainName());
                 return;
             }
         }
         if (members().isEmpty()) {
             onDefeated(killer);
+        }
+    }
+
+    /**
+     * Fight chatter: sent to the people who can see the fight, and never twice inside its cooldown.
+     *
+     * <p>These lines used to be {@code sendNamed(Bukkit.getServer(), ...)} - a server-wide
+     * broadcast, uncapped. Inside a one-chunk border the boss is cornered by definition, so the
+     * stuck check fires on its timer forever and "has found its way out" went to everyone on the
+     * server every ten seconds. Eight identical lines in a row is not atmosphere, it is a wall that
+     * buries the death messages and the points a player actually needs to read.
+     *
+     * <p>Scoped rather than merely throttled, because somebody mining two thousand blocks away has
+     * no use for the state of a fight they cannot see. The beats that <em>are</em> everyone's
+     * business - a boss spawning, a boss dying, the border moving - stay server-wide.
+     */
+    private void chatter(String key, long cooldownMillis, Object... pairs) {
+        long now = System.currentTimeMillis();
+        Long last = lastChatter.get(key);
+        if (last != null && now - last < cooldownMillis) {
+            return;
+        }
+        lastChatter.put(key, now);
+        var message = plugin.messages().getNamed(key, pairs);
+        for (Player player : nearbyPlayers(currentLocation(), definition.bossbarRadius())) {
+            player.sendMessage(message);
         }
     }
 
@@ -839,8 +1027,8 @@ public final class BossInstance {
             tickTask = null;
         }
         plugin.bars().remove(barId);
-        for (LivingEntity member : members()) {
-            member.remove();
+        for (UUID uuid : members) {
+            removeEvenIfUnloaded(uuid);
         }
         for (Entity minion : liveMinions()) {
             minion.remove();
@@ -848,6 +1036,29 @@ public final class BossInstance {
         members.clear();
         minions.clear();
         campTicks.clear();
+        lastSeen.clear();
+    }
+
+    /**
+     * Removes a member, loading the chunk it was last seen in if it is not currently resolvable.
+     *
+     * <p>Iterating {@code members()} here was the second half of the Hollow King bug: on the one
+     * path where the boss most needed removing - nobody near it, so nothing loaded - the list was
+     * empty and cleanup was a no-op over a boss that was still alive.
+     */
+    private void removeEvenIfUnloaded(UUID uuid) {
+        Entity entity = Bukkit.getEntity(uuid);
+        if (entity == null) {
+            Location where = lastSeen.get(uuid);
+            if (where == null || where.getWorld() == null) {
+                return;
+            }
+            where.getWorld().getChunkAt(where).load();
+            entity = Bukkit.getEntity(uuid);
+        }
+        if (entity != null) {
+            entity.remove();
+        }
     }
 
     private List<Entity> liveMinions() {

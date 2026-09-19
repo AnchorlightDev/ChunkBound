@@ -502,6 +502,14 @@ public final class GateManager {
         advance(true);
     }
 
+    /**
+     * Staff repair: put the border back to what the opened tiers entitle, without touching any
+     * other event state. The non-destructive half of {@code /chunkbound reset}.
+     */
+    public void reapplyBorder() {
+        plugin.border().reapply(openedTiers, plugin.ladder());
+    }
+
     /** Staff reset. Wipes gate progress so the ladder starts again from the bottom. */
     public void reset() {
         openedTiers.clear();

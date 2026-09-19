@@ -178,8 +178,17 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         if (isFreshStart()) {
             getLogger().info("Fresh event start detected - applying the starting border.");
             hubBuilding.placeIfMissing();
-            border.applyStartingBorder();
-            markStarted();
+            // Only claim the event has started if the border actually went on. Marking it
+            // regardless means one boot with the overworld not yet loaded burns the single
+            // opportunity to apply it, and every later boot takes the "leave it as it is" branch
+            // over a border that was never set.
+            if (border.applyStartingBorder()) {
+                markStarted();
+            } else {
+                getLogger().severe("Starting border NOT applied - the overworld was missing. The"
+                        + " event is not being marked as started; fix worlds.overworld in"
+                        + " config.yml and restart.");
+            }
         } else {
             getLogger().info("Existing event state found - the border in level.dat is left as it is.");
         }

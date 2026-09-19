@@ -10,7 +10,12 @@
 
 config-version: 1
 
-prefix: "<dark_gray>[<aqua>ChunkBound<dark_gray>] <gray>"
+# Short on purpose. "[ChunkBound] " is thirteen characters of the same
+# word on every single line, and the plugin talks a lot - it pushed the
+# text that actually matters a third of the way across the screen. The
+# tag stays so a player can still tell these apart from the other
+# plugins on the server.
+prefix: "<dark_gray>[<aqua>CB<dark_gray>] <gray>"
 
 # ---------------------------------------------------------------------
 # THE EVENT

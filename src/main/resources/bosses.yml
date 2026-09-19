@@ -59,6 +59,33 @@ tracker:
   refresh_ticks: 8
 
 # ---------------------------------------------------------------------
+# DAYLIGHT
+#
+# Most of these bosses are undead, and undead burn at sunrise. For a
+# GATE boss that is not a difficulty setting - it is the fight
+# resolving itself while nobody is looking. The tier is a hard
+# dependency for the border, so a Chunk Warden that cooked to death at
+# dawn hands the ring to a community that never swung at it, and one
+# that burned down to a sliver makes the same fight trivial or brutal
+# depending purely on the hour it spawned.
+#
+#   HELMET   an unbreakable, undroppable helmet - vanilla's own answer,
+#            and it reads as deliberate in game.
+#   IMMUNE   fire ticks cleared on the tick. Invisible, and also covers
+#            lava and a fire aspect sword, which a helmet does not.
+#   BURN     vanilla. The boss burns.
+#
+# Only mobs that actually burn are touched, so HELMET does not put
+# armour on the Warden or the Ravagers. Note that a wither skeleton, a
+# husk and a zombified piglin are all undead and none of them burn -
+# the Hollow King was never at risk.
+#
+# Set per boss with `daylight:` to override this.
+# ---------------------------------------------------------------------
+daylight_default: HELMET
+daylight_helmet: IRON_HELMET
+
+# ---------------------------------------------------------------------
 # ANTI-CHEESE DEFAULTS
 #
 # Players will pillar up, box themselves in, or dig a trench and trap

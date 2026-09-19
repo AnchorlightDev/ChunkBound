@@ -155,7 +155,7 @@ where a piece turned out to be generic it went into **StoneLib** rather than bei
 
 ### What moved to StoneLib
 
-New in StoneLib **2.2.0**, all additive:
+New in StoneLib **2.2.x**, all additive:
 
 | Package | What moved |
 |---|---|
@@ -196,7 +196,7 @@ that opinion to every consumer. Likewise `Gear` — its tier weights are a balan
 
 ## Building
 
-Requires **JDK 25** and Maven. StoneLib 2.2.0 must be installed locally first:
+Requires **JDK 25** to build and Maven. StoneLib 2.2.1 must be installed locally first:
 
 ```bash
 cd ../StoneLib && mvn install
@@ -207,9 +207,15 @@ The shaded jar lands at `target/ChunkBound-1.0.0.jar`.
 
 | | |
 |---|---|
-| Java | 25 |
+| Java to **run** | 21+ |
+| JDK to **build** | 25 |
 | Paper | `26.2.build.123-stable` |
-| StoneLib | 2.2.0 |
+| StoneLib | 2.2.1 |
+
+Those two Java rows are different questions. The jar is compiled with `<release>21</release>`, so
+it loads on a Java 21 server; building needs JDK 25 only because `paper-api` 26.2 is itself Java 25
+and javac has to be able to read it. Nothing here needs a language feature newer than 21, and
+emitting 25 would mean the plugin refused to load on a Java 21 server before a line of it ran.
 
 `sqlite-jdbc` is excluded, and StoneLib's `storage` module is dropped from the jar, so *no
 database, nothing leaves this world* is true of the artifact and not merely of the calling code.
