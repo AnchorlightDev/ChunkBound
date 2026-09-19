@@ -98,18 +98,52 @@ supply_drop:
 # METEOR
 #
 # The crater is deliberately SMALL and refuses to break bedrock,
-# portals, containers or liquid. On a disposable flat map a crater
+# portals, containers or liquid. It also will not land on a frozen
+# lake: ice is solid, so it passes a standable check, and the impact
+# then removes the ice sheet, stops at the protected water underneath
+# and leaves a square hole in a lake. On a disposable flat map a crater
 # costs nothing; here the terrain inside the ring is the resource
 # supply for the next tier and people have probably built on it. The
 # reward is the ore it drops, not the hole.
+# What makes it READ as a meteor is not the hole - the first version
+# was a radius-3 pit two blocks deep and players called it a pit. It is
+# the rim, the scorched floor, the fire and the debris outside the lip.
+# Turn `rim_height` down to 0 and it goes back to looking dug.
 meteor:
   min_distance_from_hub: 32.0
   placement_attempts: 40
   warning_seconds: 10
-  crater_radius: 3
-  crater_depth: 2
-  damage: 6.0
+
+  # The visible fall, over the last few seconds of the warning. This is
+  # what tells a player at distance what is happening and where.
+  descent_seconds: 3
+  descent_height: 90.0
+
+  # A dish, not a cylinder: depth falls off with the square of the
+  # distance from the centre, so the edges feather out.
+  crater_radius: 5
+  crater_depth: 3
+
+  # The lip of thrown-up material. Ragged, not an even ring.
+  rim_height: 2
+  # Debris past the lip, so the mark is wider than the hole.
+  ejecta_count: 14
+  # Fires left burning in the bowl. They go out on their own.
+  fires: 5
+
+  # What the scar is built from, by weight. One material for the whole
+  # thing looks like a texture swap.
+  scorch:
+    BLACKSTONE: 40
+    BASALT: 25
+    MAGMA_BLOCK: 20
+    COBBLED_DEEPSLATE: 15
+
+  # The impactor itself, still sitting in the bottom of the hole.
   core_material: MAGMA_BLOCK
+  core_radius: 1
+
+  damage: 6.0
   rolls: 4
   warning_sound: "entity.wither.spawn"
   impact_sound: "entity.generic.explode"
