@@ -44,7 +44,7 @@
       "bump the shared library and leave the other plugin alone" is only true because the two
       lineages never meet. Do not try to move RuinRun onto 2.x as part of a ChunkBound change.
     -->
-    <stonelib.version>2.2.1</stonelib.version>
+    <stonelib.version>2.3.0</stonelib.version>
   </properties>
 
   <repositories>

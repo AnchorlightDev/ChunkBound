@@ -36,7 +36,9 @@ import dev.anchorlight.chunkbound.worldevent.WorldEventManager;
 import dev.anchorlight.stonelib.clock.EventClock;
 import dev.anchorlight.stonelib.display.ProgressBars;
 import dev.anchorlight.stonelib.menu.MenuListener;
+import dev.anchorlight.stonelib.message.IconOptions;
 import dev.anchorlight.stonelib.message.MessageService;
+import dev.anchorlight.stonelib.message.Sprites;
 import dev.anchorlight.stonelib.scaling.PopulationWindow;
 import dev.anchorlight.stonelib.yaml.YamlStore;
 import org.bukkit.Bukkit;
@@ -104,7 +106,11 @@ public final class ChunkBoundPlugin extends JavaPlugin {
     public void onEnable() {
         configs = new ConfigManager(this);
         configs.loadAll();
-        messages = new MessageService(this, "messages.yml");
+        // The <icon:'MATERIAL'> tag, so messages.yml can put a real inventory sprite inline.
+        // Passed to this plugin's own MessageService rather than registered globally - the tag
+        // belongs to ChunkBound, not to every plugin sharing the JVM.
+        messages = new MessageService(this, "messages.yml",
+                Sprites.iconResolver(IconOptions.defaults()));
 
         schedule = new EventSchedule(configs, getLogger());
         population = new PopulationWindow(() -> Bukkit.getOnlinePlayers().size(),

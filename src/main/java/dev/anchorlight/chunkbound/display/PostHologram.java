@@ -8,6 +8,7 @@ import dev.anchorlight.chunkbound.contribute.ContributionPost;
 import dev.anchorlight.chunkbound.tier.Tier;
 import dev.anchorlight.stonelib.hologram.HologramService;
 import dev.anchorlight.stonelib.message.MiniMessages;
+import dev.anchorlight.stonelib.message.Sprites;
 import dev.anchorlight.stonelib.time.Durations;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
@@ -220,7 +221,7 @@ public final class PostHologram {
         for (int i = 0; i < Math.min(shown, needs.size()); i++) {
             Requirement.Need need = needs.get(i);
             lines.add(MiniMessages.parse(raw("hologram.need"),
-                    "item", ContributionPost.friendly(need.material()),
+                    "item", Sprites.labelled(need.material()),
                     "amount", need.amount()));
         }
         if (needs.size() > shown) {

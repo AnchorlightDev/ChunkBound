@@ -3,8 +3,10 @@ package dev.anchorlight.chunkbound.contribute;
 import dev.anchorlight.chunkbound.ChunkBoundPlugin;
 import dev.anchorlight.chunkbound.tier.Requirement;
 import dev.anchorlight.stonelib.display.Bars;
+import dev.anchorlight.stonelib.message.Sprites;
 import dev.anchorlight.stonelib.sound.Sounds;
 import dev.anchorlight.stonelib.yaml.YamlStore;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -156,7 +158,7 @@ public final class ContributionPost {
         }
         if (plugin.contributions().outstanding(material) <= 0) {
             plugin.messages().sendNamed(player, "contribute.not_wanted",
-                    "item", friendly(material), "wanted", wantedSummary());
+                    "item", Sprites.labelled(material), "wanted", wantedIcons());
             Sounds.toPlayer(player, plugin.configs().tiers()
                     .getString("contribute.rejected_sound", "block.note_block.bass"), 0.6f, 0.8f);
             return;
@@ -185,7 +187,7 @@ public final class ContributionPost {
         Map<Material, Integer> taken = plugin.contributions().contributeFromInventory(player);
         if (taken.isEmpty()) {
             plugin.messages().sendNamed(player, "contribute.nothing_useful",
-                    "wanted", wantedSummary());
+                    "wanted", wantedIcons());
             Sounds.toPlayer(player, plugin.configs().tiers()
                     .getString("contribute.rejected_sound", "block.note_block.bass"), 0.6f, 0.8f);
             return;
@@ -222,14 +224,22 @@ public final class ContributionPost {
      * contribution feel like it landed. It is worth being specific rather than saying "thanks".
      */
     private void confirm(Player player, Map<Material, Integer> taken) {
-        StringJoiner joiner = new StringJoiner(", ");
-        taken.forEach((material, amount) -> joiner.add(amount + "x " + friendly(material)));
+        Component items = Component.empty();
+        boolean first = true;
+        for (Map.Entry<Material, Integer> entry : taken.entrySet()) {
+            if (!first) {
+                items = items.append(Component.text(", "));
+            }
+            items = items.append(Component.text(entry.getValue() + "x "))
+                    .append(Sprites.labelled(entry.getKey()));
+            first = false;
+        }
 
         int banked = plugin.contributions().banked();
         int required = plugin.contributions().required();
 
         plugin.messages().sendNamed(player, "contribute.accepted",
-                "items", joiner.toString(),
+                "items", items,
                 "progress", banked,
                 "target", required,
                 "percent", Bars.percent(banked, required),
@@ -278,6 +288,41 @@ public final class ContributionPost {
     }
 
     /** A short list of what is still wanted, for the "that is not needed" message. */
+    /**
+     * The same summary as {@link #wantedSummary()}, with real inventory sprites in it.
+     *
+     * <p>"673x Cobblestone, 388x Oak Log, 169x Coal, 48x Iron Ingot" is four near-identical grey
+     * words and four numbers; a player reads it one word at a time. With the icons in it the same
+     * line is read at a glance, because the icon is the thing they are actually looking for in
+     * their own inventory.
+     *
+     * <p>The plain-text version is kept rather than replaced: it is what the console and the
+     * status command want, and a sprite in a log file is a mojibake.
+     */
+    public Component wantedIcons() {
+        List<Requirement.Need> outstanding = plugin.contributions().outstandingNeeds();
+        if (outstanding.isEmpty()) {
+            return Component.text("nothing");
+        }
+        Component out = Component.empty();
+        int shown = 0;
+        for (Requirement.Need need : outstanding) {
+            if (shown >= 4) {
+                out = out.append(Component.text(", and " + (outstanding.size() - 4) + " more"));
+                break;
+            }
+            if (shown > 0) {
+                out = out.append(Component.text(", "));
+            }
+            out = out.append(Component.text(
+                            plugin.contributions().outstanding(need.material()) + "x "))
+                    .append(Sprites.labelled(need.material()));
+            shown++;
+        }
+        return out;
+    }
+
+    /** The plain-text summary, for the console, the status command and anywhere a sprite cannot go. */
     public String wantedSummary() {
         List<Requirement.Need> outstanding = plugin.contributions().outstandingNeeds();
         if (outstanding.isEmpty()) {
@@ -313,6 +358,21 @@ public final class ContributionPost {
     }
 
     /** {@code OAK_LOG} as {@code Oak Log}. */
+    /**
+     * The material as a sprite plus its name, for a list a player has to scan.
+     *
+     * <p>"673x Cobblestone, 388x Oak Log, 169x Coal, 48x Iron Ingot" is four near-identical grey
+     * words and four numbers, and a player reads it word by word. The same line with the actual
+     * inventory icons in it is read at a glance, because the icon is the thing they are looking
+     * for in their hotbar.
+     *
+     * <p>Falls back to the plain name on its own when a sprite does not resolve - which the server
+     * cannot detect, so the fallback is the client's, not ours.
+     */
+    public static Component icon(Material material) {
+        return Sprites.labelled(material);
+    }
+
     public static String friendly(Material material) {
         String[] words = material.name().toLowerCase(java.util.Locale.ROOT).split("_");
         StringBuilder out = new StringBuilder();

@@ -26,6 +26,25 @@
 #
 # Item lore and inventory GUI titles are the exception: those render on
 # a solid background where dark_gray is legible and deliberate.
+#
+# ---------------------------------------------------------------------
+# ITEM SPRITES
+#
+#   <icon:'diamond_sword'>
+#
+# puts the real inventory icon inline, for an item known when the
+# message is written. Items chosen at RUNTIME - what a tier still wants,
+# what a crate gave you - are passed in from code as components, so
+# those placeholders already carry their own sprite.
+#
+# A list of four grey item names is read one word at a time; the same
+# list with the icons in it is read at a glance, because the icon is
+# what a player is actually hunting for in their own inventory.
+#
+# The server cannot check a sprite exists - atlases are client-side, so
+# a wrong key is silently the magenta missing-texture block on the
+# player's screen and nothing at all in the log. Look at any new icon
+# in game before trusting it.
 # =====================================================================
 
 config-version: 1
@@ -161,7 +180,7 @@ shard:
   reward: "<green>+<points> points <gray>for giving up the shard. <gray>(<balance>)"
   bought: "<light_purple><player></light_purple> <gray>has bought a Border Shard."
   found_in_crate: "<light_purple>A Border Shard. <gray>Out of a <tier>."
-  found_broadcast: "<light_purple><player></light_purple> <gray>has found a Border Shard."
+  found_broadcast: "<light_purple><player></light_purple> <gray>has found a <icon:'amethyst_shard'>Border Shard."
 
 # ---------------------------------------------------------------------
 # POINTS
@@ -311,6 +330,6 @@ hologram:
   challenge_description: "<white><description>"
   challenge_time: "<gray><seconds> left"
   boss: "<dark_red><bold>Kill <name>"
-  shard: "<light_purple><bold>Bring a Border Shard"
+  shard: "<light_purple><bold><icon:'amethyst_shard'>Bring a Border Shard"
   waiting: "<gray>Waiting..."
   ladder_finished: "<gold><bold>The ladder is complete"
