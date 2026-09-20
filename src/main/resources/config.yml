@@ -218,6 +218,32 @@ display:
   tier_bar_enabled: true
   refresh_ticks: 40
 
+  # The floating sign over the contribution barrel: the tier, what is
+  # wanted, and the item to bring.
+  #
+  # This is the only thing in the event that answers "what am I
+  # supposed to be doing" for a player who logs in after the
+  # announcement. The sidebar had room for a state and printed
+  # "challenge running", which is true and useless; the broadcast went
+  # to chat once and scrolled away. People asked in Discord instead.
+  #
+  # The entities are non-persistent and tagged, so a crash cannot leave
+  # a stack of ghost signs over the barrel.
+  hologram_enabled: true
+  hologram_height: 1.4
+  hologram_item_height: 0.75
+  # How many outstanding materials to list before "...and N more".
+  hologram_max_needs: 4
+
+  # Icons for the states that have no natural item of their own. A
+  # challenge can name its own with `icon:` in challenges.yml, which is
+  # better - only whoever wrote the challenge knows that a full set of
+  # iron is an iron chestplate.
+  hologram_icon_challenge: PAPER
+  hologram_icon_boss: NETHERITE_SWORD
+  hologram_icon_waiting: BARREL
+  hologram_icon_done: NETHER_STAR
+
 # ---------------------------------------------------------------------
 # RALLYPOINT (soft depend)
 #

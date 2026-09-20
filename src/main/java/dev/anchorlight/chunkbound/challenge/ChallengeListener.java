@@ -78,6 +78,13 @@ public final class ChallengeListener implements Listener {
         Player lighter = event.getEntity() instanceof Player player ? player : null;
         plugin.challenges().contribute(goalIdOf(GoalType.NETHER_PORTAL_LIT),
                 lighter == null ? null : lighter.getUniqueId(), 1);
+        // Remembered here because this is the only moment anything knows where a portal is -
+        // nothing in Minecraft indexes them, and searching a border for portal blocks later is
+        // thousands of chunks of work. See NetherPortals.
+        event.getBlocks().stream()
+                .filter(state -> state.getType() == Material.NETHER_PORTAL)
+                .findFirst()
+                .ifPresent(state -> plugin.netherPortals().remember(state.getLocation()));
         if (plugin.dimensions().reachNether()) {
             plugin.messages().sendNamed(org.bukkit.Bukkit.getServer(), "dimension.nether_reached");
         }

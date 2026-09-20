@@ -29,6 +29,7 @@ import dev.anchorlight.chunkbound.village.VillageListener;
 import dev.anchorlight.chunkbound.village.VillageManager;
 import dev.anchorlight.chunkbound.world.HubBuilding;
 import dev.anchorlight.chunkbound.world.PortalDecision;
+import dev.anchorlight.chunkbound.world.NetherPortals;
 import dev.anchorlight.chunkbound.world.StartingKit;
 import dev.anchorlight.chunkbound.world.StructureGuarantee;
 import dev.anchorlight.chunkbound.worldevent.WorldEventManager;
@@ -94,6 +95,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
     private PortalDecision portal;
     private VillageManager villages;
     private StartingKit startingKit;
+    private NetherPortals netherPortals;
     private ChallengeListener challengeListener;
 
     private BukkitTask upkeepTask;
@@ -158,6 +160,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         portal = new PortalDecision(this, stateStore);
         villages = new VillageManager(this, stateStore);
         startingKit = new StartingKit(this, stateStore);
+        netherPortals = new NetherPortals(this, stateStore);
         display = new DisplayManager(this);
         endgame = new EndgameManager(this);
 
@@ -171,6 +174,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         portal.load();
         villages.load();
         startingKit.load();
+        netherPortals.load();
 
         registerListeners();
         registerCommands();
@@ -552,6 +556,10 @@ public final class ChunkBoundPlugin extends JavaPlugin {
             getLogger().severe("Configured overworld '" + name + "' does not exist.");
         }
         return world;
+    }
+
+    public NetherPortals netherPortals() {
+        return netherPortals;
     }
 
     public Location hubLocation() {

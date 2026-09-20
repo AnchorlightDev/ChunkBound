@@ -2,6 +2,7 @@ package dev.anchorlight.chunkbound.boss;
 
 import dev.anchorlight.chunkbound.ChunkBoundPlugin;
 import dev.anchorlight.chunkbound.util.Gear;
+import dev.anchorlight.stonelib.cooldown.CooldownService;
 import dev.anchorlight.stonelib.message.MiniMessages;
 import dev.anchorlight.stonelib.sound.Sounds;
 import net.kyori.adventure.bossbar.BossBar;
@@ -83,8 +84,16 @@ public final class BossInstance {
      */
     private final Map<UUID, Location> lastSeen = new HashMap<>();
 
-    /** Last time each chatter line was sent, so a repeating mechanic does not repeat in chat. */
-    private final Map<String, Long> lastChatter = new HashMap<>();
+    /**
+     * Rate limit for chatter lines, so a repeating mechanic does not repeat in chat.
+     *
+     * <p>StoneLib's, rather than a map of timestamps kept here. It is keyed by UUID and then by
+     * string, so this fight's own id is the owner and the message key is the key - one instance's
+     * cooldowns cannot leak into another's, which a static map would have got wrong the first time
+     * two bosses were out at once.
+     */
+    private final CooldownService chatterCooldowns = new CooldownService();
+    private final UUID chatterOwner = UUID.randomUUID();
 
     /** Consecutive ticks on which every member has been confirmed gone. See {@link #tick()}. */
     private int goneTicks;
@@ -973,12 +982,10 @@ public final class BossInstance {
      * business - a boss spawning, a boss dying, the border moving - stay server-wide.
      */
     private void chatter(String key, long cooldownMillis, Object... pairs) {
-        long now = System.currentTimeMillis();
-        Long last = lastChatter.get(key);
-        if (last != null && now - last < cooldownMillis) {
+        if (chatterCooldowns.isOnCooldown(chatterOwner, key)) {
             return;
         }
-        lastChatter.put(key, now);
+        chatterCooldowns.applyMillis(chatterOwner, key, cooldownMillis);
         var message = plugin.messages().getNamed(key, pairs);
         for (Player player : nearbyPlayers(currentLocation(), definition.bossbarRadius())) {
             player.sendMessage(message);

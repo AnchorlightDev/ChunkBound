@@ -58,6 +58,7 @@ public final class WorldEventManager {
         register(new FogEvent(plugin));
         register(spawnerTower);
         register(reflection);
+        register(new NetherBreachEvent(plugin));
     }
 
     private void register(WorldEvent event) {

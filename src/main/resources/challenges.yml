@@ -116,6 +116,11 @@ server_wide:
     target: 1
     contributor_pool: 80
     flat_bonus: 5
+    # Shown floating over the contribution barrel. Worth setting on any
+    # challenge that can be a tier's stage two: the picture is what a
+    # player reads first, and only you know that "everyone in iron"
+    # looks like an iron chestplate.
+    icon: IRON_CHESTPLATE
 
   # Latches the Nether dimension gate for the tier ladder as well as
   # paying out. See DimensionState.
@@ -158,6 +163,7 @@ timed:
   blood_moon_hunt:
     name: "Blood Moon Hunt"
     description: "Kill mobs before the moon sets."
+    icon: IRON_SWORD
     type: MOB_KILLS
     duration_seconds: 600
     target: 150

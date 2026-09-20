@@ -50,6 +50,12 @@ events:
   reflection:
     enabled: true
     weight: 1.0
+  # Cannot fire until somebody has lit a portal, so its weight only
+  # starts mattering partway into the event. That is deliberate, not a
+  # scheduling accident.
+  nether_breach:
+    enabled: true
+    weight: 1.5
 
 # ---------------------------------------------------------------------
 blood_moon:
@@ -132,12 +138,13 @@ meteor:
   fires: 5
 
   # What the scar is built from, by weight. One material for the whole
-  # thing looks like a texture swap.
+  # thing looks like a texture swap. Same weighted-table shape as the
+  # `loot` block below, because it is the same mechanism.
   scorch:
-    BLACKSTONE: 40
-    BASALT: 25
-    MAGMA_BLOCK: 20
-    COBBLED_DEEPSLATE: 15
+    - { material: BLACKSTONE, min: 1, max: 1, weight: 40 }
+    - { material: BASALT, min: 1, max: 1, weight: 25 }
+    - { material: MAGMA_BLOCK, min: 1, max: 1, weight: 20 }
+    - { material: COBBLED_DEEPSLATE, min: 1, max: 1, weight: 15 }
 
   # The impactor itself, still sitting in the bottom of the hole.
   core_material: MAGMA_BLOCK
@@ -153,6 +160,62 @@ meteor:
     - { material: COAL, min: 8, max: 16, weight: 14 }
     - { material: DIAMOND, min: 1, max: 3, weight: 8 }
     - { material: NETHERITE_SCRAP, min: 1, max: 1, weight: 2 }
+
+# ---------------------------------------------------------------------
+# NETHER BREACH
+#
+# Something forces a lit portal open from the other side and will not
+# let them back through. Everything that comes out has to be put down.
+#
+# It picks a portal the PLAYERS built, so the fight lands wherever they
+# chose to put it - which is usually somewhere they care about. Before
+# anyone has lit one the event simply declines; there is nothing for it
+# to come out of.
+#
+# Three vanilla behaviours are overridden on every mob, and the event
+# does not work without any of them:
+#   - portal cooldown, or they walk straight back in and vanish
+#   - zombification immunity, or a piglin converting REPLACES the
+#     entity and the kill count falls while the mobs still stand
+#   - despawn immunity, or "kill them all" never reaches zero
+# ---------------------------------------------------------------------
+nether_breach:
+  duration_seconds: 300
+  waves: 3
+  wave_interval_seconds: 25
+
+  # Scaled by the same population window everything else uses, so a
+  # quiet night and a peak night are not the same fight.
+  mobs_per_player: 3
+  mobs_min: 4
+  mobs_max: 14
+  health_multiplier: 1.0
+  spawn_spread: 3.0
+
+  # How far a mob may get from the portal before it is pushed back, and
+  # at twice this, teleported. Pushed rather than yanked: something
+  # snapped back every second is obviously on a string.
+  leash_distance: 28.0
+
+  bar_enabled: true
+  payout: 25
+
+  # Entity types, by weight - the same weighted-table shape as every
+  # other list in this file. Blazes are worth thinking about before you
+  # raise their weight: they take damage in rain and snow, so on a cold
+  # map they can die without a player touching them.
+  mobs:
+    - { material: ZOMBIFIED_PIGLIN, min: 1, max: 1, weight: 40 }
+    - { material: PIGLIN, min: 1, max: 1, weight: 20 }
+    - { material: MAGMA_CUBE, min: 1, max: 1, weight: 15 }
+    - { material: HOGLIN, min: 1, max: 1, weight: 10 }
+    - { material: BLAZE, min: 1, max: 1, weight: 8 }
+    - { material: WITHER_SKELETON, min: 1, max: 1, weight: 7 }
+
+  start_sound: "block.portal.travel"
+  wave_sound: "entity.wither.spawn"
+  cleared_sound: "ui.toast.challenge_complete"
+  failed_sound: "block.portal.travel"
 
 # ---------------------------------------------------------------------
 # FOG

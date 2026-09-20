@@ -11,11 +11,9 @@ import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
@@ -206,7 +204,7 @@ public final class MeteorEvent extends WorldEvent {
         }
         int radius = Math.max(1, config().getInt("crater_radius", 5));
         int depth = Math.max(1, config().getInt("crater_depth", 3));
-        List<Weighted> scorch = scorchMaterials();
+        LootTable scorch = scorchMaterials();
 
         world.spawnParticle(Particle.EXPLOSION_EMITTER, target, 5, 1.5, 0.5, 1.5, 0.0);
         world.spawnParticle(Particle.LARGE_SMOKE, target, 120, radius, 2.0, radius, 0.06);
@@ -248,7 +246,7 @@ public final class MeteorEvent extends WorldEvent {
      * @return how many blocks were removed
      */
     private int carveBowl(World world, Location target, int radius, int depth,
-                          List<Weighted> scorch) {
+                          LootTable scorch) {
         int removed = 0;
         for (int x = -radius; x <= radius; x++) {
             for (int z = -radius; z <= radius; z++) {
@@ -291,7 +289,7 @@ public final class MeteorEvent extends WorldEvent {
      * <p>This is the single thing that does most of the work. A bare hole is ambiguous; a hole with
      * a raised, blackened rim around it can only be an impact.
      */
-    private void raiseRim(World world, Location target, int radius, List<Weighted> scorch) {
+    private void raiseRim(World world, Location target, int radius, LootTable scorch) {
         int height = Math.max(0, config().getInt("rim_height", 2));
         if (height == 0) {
             return;
@@ -387,7 +385,7 @@ public final class MeteorEvent extends WorldEvent {
     }
 
     /** Debris thrown clear of the rim, so the mark is wider than the hole. */
-    private void scatterEjecta(World world, Location target, int radius, List<Weighted> scorch) {
+    private void scatterEjecta(World world, Location target, int radius, LootTable scorch) {
         int count = Math.max(0, config().getInt("ejecta_count", 14));
         double reach = radius * 2.5;
         for (int i = 0; i < count; i++) {
@@ -408,44 +406,26 @@ public final class MeteorEvent extends WorldEvent {
 
     // ------------------------------------------------------------- materials
 
-    /** One entry of the scorch mix. */
-    private record Weighted(Material material, double weight) {
-    }
-
     /**
      * The mix the crater is built from. A single material for the whole scar looks like a texture
      * swap; a weighted mix looks like the ground got cooked.
+     *
+     * <p>StoneLib's {@link LootTable}, which is already a weighted table over materials and is
+     * already used two lines away for the crater's drops. Writing a second weighted picker here
+     * would have meant two different config shapes for the same idea inside one event block.
      */
-    private List<Weighted> scorchMaterials() {
-        List<Weighted> out = new ArrayList<>();
-        ConfigurationSection section = config().getConfigurationSection("scorch");
-        if (section != null) {
-            for (String key : section.getKeys(false)) {
-                Material material = Material.matchMaterial(key);
-                if (material == null) {
-                    plugin.getLogger().warning("Meteor: scorch material '" + key
-                            + "' is not a material - ignored.");
-                    continue;
-                }
-                out.add(new Weighted(material, Math.max(0.0, section.getDouble(key))));
-            }
+    private LootTable scorchMaterials() {
+        LootTable table = LootTable.fromSection(config(), "scorch", plugin.getLogger());
+        if (!table.isEmpty()) {
+            return table;
         }
-        out.removeIf(entry -> entry.weight() <= 0);
-        if (out.isEmpty()) {
-            out.add(new Weighted(Material.BLACKSTONE, 1.0));
-        }
-        return out;
+        plugin.getLogger().warning("Meteor: no usable scorch materials - the crater will be"
+                + " blackstone only.");
+        return null;
     }
 
-    private Material pick(List<Weighted> weighted) {
-        double total = weighted.stream().mapToDouble(Weighted::weight).sum();
-        double roll = RANDOM.nextDouble() * total;
-        for (Weighted entry : weighted) {
-            roll -= entry.weight();
-            if (roll <= 0) {
-                return entry.material();
-            }
-        }
-        return weighted.get(weighted.size() - 1).material();
+    /** One weighted material from the mix, or blackstone when the table is unusable. */
+    private Material pick(LootTable scorch) {
+        return scorch == null ? Material.BLACKSTONE : scorch.pick().material();
     }
 }

@@ -40,10 +40,17 @@ public final class DisplayManager {
 
     private final ChunkBoundPlugin plugin;
     private final Map<UUID, Scoreboard> boards = new HashMap<>();
+    private final PostHologram hologram;
     private BukkitTask task;
 
     public DisplayManager(ChunkBoundPlugin plugin) {
         this.plugin = plugin;
+        this.hologram = new PostHologram(plugin);
+    }
+
+    /** The floating sign over the contribution post. */
+    public PostHologram hologram() {
+        return hologram;
     }
 
     public void start() {
@@ -52,9 +59,11 @@ public final class DisplayManager {
         if (plugin.configs().main().getBoolean("display.sidebar_enabled", true)) {
             Bukkit.getOnlinePlayers().forEach(this::addPlayer);
         }
+        hologram.sweepStrays();
         task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             refreshAll();
             refreshTierBar();
+            hologram.refresh();
             plugin.bars().tick();
         }, period, period);
     }
@@ -64,6 +73,8 @@ public final class DisplayManager {
             task.cancel();
             task = null;
         }
+        // Display entities are non-persistent, but a clean shutdown should not rely on that.
+        hologram.clear();
         for (UUID uuid : new ArrayList<>(boards.keySet())) {
             Player player = Bukkit.getPlayer(uuid);
             if (player != null) {

@@ -6,6 +6,26 @@
 #
 # The prefix below is prepended to chat messages automatically. Titles,
 # subtitles, sidebar lines and item names are read raw, without it.
+#
+# ---------------------------------------------------------------------
+# COLOUR: dark_gray NEVER CARRIES INFORMATION
+#
+# MiniMessage dark_gray is #555555. On Minecraft's translucent chat
+# background that is already marginal, and over the world border
+# warning overlay - which is bright, full-screen, and exactly when this
+# plugin talks most - it is unreadable.
+#
+# It was being used for the points balance on every payout, every
+# progress count, and the list of what a tier still wants. All of which
+# is the part the player actually needed to read.
+#
+#   white      the thing you are meant to read: names, numbers, items
+#   gray       connective prose, and secondary detail in brackets
+#   dark_gray  punctuation ONLY - a dash, a slash, a pipe. Never a
+#              word, never a number, never a placeholder.
+#
+# Item lore and inventory GUI titles are the exception: those render on
+# a solid background where dark_gray is legible and deliberate.
 # =====================================================================
 
 config-version: 1
@@ -42,21 +62,29 @@ event:
 
   fog_title: "<dark_gray>THE FOG"
   fog_subtitle: "<gray>You are not alone out here"
-  fog_start: "<dark_gray>The light goes out. <gray>It holds for <white><seconds></white> seconds."
-  fog_end: "<gray>The fog lifts. <green>+<points> <gray>for surviving it. <dark_gray>(<balance>)"
+  fog_start: "<gray>The light goes out. <gray>It holds for <white><seconds></white> seconds."
+  fog_end: "<gray>The fog lifts. <green>+<points> <gray>for surviving it. <gray>(<balance>)"
 
   tower_broadcast: "<dark_red>A tower has risen at <white><x>, <y>, <z></white><dark_red>. Something is pouring out of it."
   tower_title: "<dark_red>A TOWER RISES"
   tower_subtitle: "<gray>Break the spawner at the top"
-  tower_cleared: "<green>The spawner is broken. <white>+<points></white> to everyone. <dark_gray>(<balance>)"
+  tower_cleared: "<green>The spawner is broken. <white>+<points></white> to everyone. <gray>(<balance>)"
   tower_breaker_bonus: "<gold>+<points> <gray>for breaking it yourself."
   tower_collapse_warning: "<red>The tower is coming down in <white><seconds></white> seconds. <gray>Get out."
   tower_collapse_title: "<red><seconds>"
   tower_collapse_subtitle: "<gray>Get out of the tower"
   tower_collapsed: "<gray>The tower is gone."
 
+  nether_breach_start: "<dark_red>Something has forced the portal open at <white><x>, <y>, <z></white><dark_red>. It is not letting them back."
+  nether_breach_title: "<dark_red>THE PORTAL IS OPEN"
+  nether_breach_subtitle: "<gray>Nothing goes back. Put them down."
+  nether_breach_wave: "<red>More are coming through. <gray>(<wave>/<waves>)"
+  nether_breach_bar: "<light_purple>Nether Breach <gray><remaining> left <gray>(wave <wave>/<waves>)"
+  nether_breach_cleared: "<green>The breach is closed. <white>+<points></white> to everyone."
+  nether_breach_failed: "<dark_red>The portal closed with <white><count></white> still loose. They have been dragged back."
+
   reflection_name: "<red><player>"
-  reflection_killed: "<gray>You put it down. <green>+<points> <dark_gray>(<balance>)"
+  reflection_killed: "<gray>You put it down. <green>+<points> <gray>(<balance>)"
   reflection_beat_you: "<dark_red>It was better than you."
 
 # ---------------------------------------------------------------------
@@ -67,14 +95,14 @@ event:
 # ---------------------------------------------------------------------
 village:
   discovered: "<green>The ring has opened onto <white><village></white>. <gray>(<x>, <z>)"
-  questgiver_name: "<yellow><person></yellow> <dark_gray>of <gray><village>"
+  questgiver_name: "<yellow><person></yellow> <gray>of <gray><village>"
   no_quests: "<gray><person> has nothing left to ask of you."
   not_live: "<gray>The event is not running."
-  quest_fetch: "<gray><person> wants <white><amount>x <item></white>. <dark_gray>(<points> points)"
-  quest_kill: "<gray><person> wants <white><amount></white> <white><mob></white> dealt with. <dark_gray>(<progress> so far, <points> points)"
-  quest_delivery: "<gray><person> hands you a parcel for <white><destination></white>. <dark_gray>(<points> points)"
+  quest_fetch: "<gray><person> wants <white><amount>x <item></white>. <gray>(<points> points)"
+  quest_kill: "<gray><person> wants <white><amount></white> <white><mob></white> dealt with. <gray>(<progress> so far, <points> points)"
+  quest_delivery: "<gray><person> hands you a parcel for <white><destination></white>. <gray>(<points> points)"
   quest_delivery_reminder: "<gray>That parcel is for <white><destination></white>, not here."
-  quest_complete: "<green><person> is satisfied. <white>+<points></white> points. <dark_gray>(<balance>)"
+  quest_complete: "<green><person> is satisfied. <white>+<points></white> points. <gray>(<balance>)"
   quest_shard: "<light_purple><player></light_purple> <gray>was given a Border Shard in <white><village></white>."
 
 dimension:
@@ -104,23 +132,23 @@ gate:
 # ---------------------------------------------------------------------
 contribute:
   header: "<gold><tier></gold> <dark_gray>- <white><progress></white><gray>/<white><target></white> <gray>(<percent>%)<newline><bar>"
-  want_line: "<gray>  <white><item></white> <dark_gray><banked>/<wanted> <bar> <dark_gray>(<dimension>)"
+  want_line: "<gray>  <white><item></white> <white><banked><gray>/<white><wanted> <bar> <gray>(<dimension>)"
   accepted: "<green>Accepted <white><items></white><green>. <gray>Tier at <white><progress></white>/<white><target></white> (<percent>%)"
-  not_wanted: "<gray>This tier does not want <white><item></white>. <dark_gray>Wanted: <wanted>"
-  nothing_useful: "<gray>Nothing you are carrying is wanted. <dark_gray>Wanted: <wanted>"
+  not_wanted: "<gray>This tier does not want <white><item></white>. <gray>Wanted: <white><wanted>"
+  nothing_useful: "<gray>Nothing you are carrying is wanted. <gray>Wanted: <white><wanted>"
   no_active_tier: "<gray>No tier is taking contributions right now."
-  stage_two_running: "<gray><tier></gray> <dark_gray>- <white><state></white> <dark_gray>(<reference>)"
+  stage_two_running: "<gray><tier></gray> <dark_gray>- <white><state></white> <gray>(<reference>)"
   ladder_finished: "<gold>Every tier is open. There is nothing left to push."
   not_live: "<gray>The event is not running."
   empty_hand: "<gray>Hold something, or use <white>/contribute all</white>."
   unknown_item: "<red><item></red> <gray>is not an item."
   bad_amount: "<red><amount></red> <gray>is not a number."
-  post_hint: "<dark_gray>The contribution post is at <x>, <y>, <z>."
-  usage_hint: "<dark_gray>/contribute all  -  hand in everything useful"
+  post_hint: "<gray>The contribution post is at <x>, <y>, <z>."
+  usage_hint: "<gray>/contribute all  -  hand in everything useful"
   post_protected: "<red>That is the contribution post. It stays where it is."
   platform_protected: "<red>The hub platform stays put."
-  payout_share: "<green>+<points> points <gray>for <white><units></white> units toward <white><tier></white>. <dark_gray>(<balance> total)"
-  payout_flat: "<green>+<points> <gray>for the tier. <dark_gray>(<balance>)"
+  payout_share: "<green>+<points> points <gray>for <white><units></white> units toward <white><tier></white>. <gray>(<balance> total)"
+  payout_flat: "<green>+<points> <gray>for the tier. <gray>(<balance>)"
 
 # ---------------------------------------------------------------------
 # BORDER SHARD
@@ -128,9 +156,9 @@ contribute:
 shard:
   name: "<light_purple>Border Shard"
   # Split on | for multiple lore lines.
-  lore: "<gray>A key, not a coin.|<dark_gray>Hand it in at the contribution post."
-  not_wanted: "<gray>Nothing is waiting on a shard right now. <dark_gray>Hold on to it."
-  reward: "<green>+<points> points <gray>for giving up the shard. <dark_gray>(<balance>)"
+  lore: "<gray>A key, not a coin.|<gray>Hand it in at the contribution post."
+  not_wanted: "<gray>Nothing is waiting on a shard right now. <gray>Hold on to it."
+  reward: "<green>+<points> points <gray>for giving up the shard. <gray>(<balance>)"
   bought: "<light_purple><player></light_purple> <gray>has bought a Border Shard."
   found_in_crate: "<light_purple>A Border Shard. <gray>Out of a <tier>."
   found_broadcast: "<light_purple><player></light_purple> <gray>has found a Border Shard."
@@ -140,32 +168,32 @@ shard:
 # ---------------------------------------------------------------------
 points:
   balance: "<gray>Points: <white><points></white>  <dark_gray>|  <gray>Deaths: <white><deaths></white>  <dark_gray>|  <gray>Contributed: <white><units></white>"
-  rank: "<dark_gray>Ranked <rank> by points."
-  join_grant: "<green>+<points> points <gray>to get you started. <dark_gray>(<balance>)"
-  death_penalty: "<red>-<points> points. <dark_gray>(<balance>)"
-  death_free: "<dark_gray>Deaths are still free."
+  rank: "<gray>Ranked <rank> by points."
+  join_grant: "<green>+<points> points <gray>to get you started. <gray>(<balance>)"
+  death_penalty: "<red>-<points> points. <gray>(<balance>)"
+  death_free: "<gray>Deaths are still free."
 
 # ---------------------------------------------------------------------
 # CHALLENGES
 # ---------------------------------------------------------------------
 challenge:
   header: "<gold>--- Challenges ---"
-  goal_line: "<gray>  <white><name></white> <dark_gray><progress>/<target> <bar>"
-  goal_line_done: "<dark_gray>  <strikethrough><name></strikethrough> done"
-  solo_line: "<gray>  <white><name></white> <dark_gray>- <description> (<points>p)"
-  solo_line_done: "<dark_gray>  <strikethrough><name></strikethrough> claimed"
-  timed_line: "<yellow>  <name></yellow> <dark_gray>- <seconds>s left"
+  goal_line: "<gray>  <white><name></white> <gray><progress>/<target> <bar>"
+  goal_line_done: "<gray>  <strikethrough><name></strikethrough> done"
+  solo_line: "<gray>  <white><name></white> <gray>- <description> (<points>p)"
+  solo_line_done: "<gray>  <strikethrough><name></strikethrough> claimed"
+  timed_line: "<yellow>  <name></yellow> <gray>- <white><seconds></white>s left"
 
-  solo_complete: "<green><name></green> <gray>- <white>+<points></white> points. <dark_gray>(<balance>)"
-  goal_complete: "<green><name></green> <gray>complete. <dark_gray>(target <target>)"
-  goal_contributor_payout: "<green>+<points> points <gray>for your share of <white><name></white>. <dark_gray>(<balance>)"
-  goal_flat_bonus: "<green>+<points> <gray>from the community goal. <dark_gray>(<balance>)"
+  solo_complete: "<green><name></green> <gray>- <white>+<points></white> points. <gray>(<balance>)"
+  goal_complete: "<green><name></green> <gray>complete. <gray>(target <target>)"
+  goal_contributor_payout: "<green>+<points> points <gray>for your share of <white><name></white>. <gray>(<balance>)"
+  goal_flat_bonus: "<green>+<points> <gray>from the community goal. <gray>(<balance>)"
 
-  timed_started: "<gold><name></gold> <dark_gray>- <gray><description> <white>(<seconds>s, target <target>)"
-  timed_countdown: "<yellow><name></yellow> <dark_gray>- <white><seconds></white>s left"
+  timed_started: "<gold><name></gold> <gray>- <description> <white>(<seconds>s, target <target>)"
+  timed_countdown: "<yellow><name></yellow> <gray>- <white><seconds></white>s left"
   timed_success: "<green><name></green> <gray>done."
   timed_failed: "<red><name></red> <gray>failed."
-  timed_reward: "<green>+<points> points <gray>from <white><name></white>. <dark_gray>(<balance>)"
+  timed_reward: "<green>+<points> points <gray>from <white><name></white>. <gray>(<balance>)"
 
 # ---------------------------------------------------------------------
 # BOSSES
@@ -176,23 +204,23 @@ boss:
   spawn_subtitle: "<gray>The border will not open until it is down"
   tracker: "<dark_red><name></dark_red> <gray><distance>m <white><direction></white>"
   defeated: "<green><name></green> <gray>is down. <white>+<points></white> to everyone."
-  payout: "<green>+<points> <gray>for the kill. <dark_gray>(<balance>)"
+  payout: "<green>+<points> <gray>for the kill. <gray>(<balance>)"
   killer_bonus: "<gold>+<points> <gray>for landing the last hit."
   no_build: "<red>Not while <name> is here."
   anti_camp: "<red><name></red> <gray>will not let you sit up there."
   leashed: "<gray><name></gray> has been pulled back to where it started."
   unstuck: "<gray><name></gray> has found its way out."
   pursuit_teleport: "<dark_red><name></dark_red> <gray>is here."
-  guards_summoned: "<dark_gray><name></dark_gray> <gray>calls its guard."
+  guards_summoned: "<gray><name></gray> <gray>calls its guard."
   pack_enraged: "<dark_red>The rest of <name> close ranks."
 
 # ---------------------------------------------------------------------
 # CRATES
 # ---------------------------------------------------------------------
 crate:
-  header: "<gold>--- Crates --- <dark_gray>(you have <balance>)"
-  list_line: "<gray>  <white>/crate <tier></white> <dark_gray>- <name> <gray>(<cost>p)"
-  opened: "<gold><tier></gold> <gray>opened. <dark_gray>(-<cost>, <balance> left)"
+  header: "<gold>--- Crates --- <gray>(you have <balance>)"
+  list_line: "<gray>  <white>/crate <tier></white> <gray>- <name> <gray>(<cost>p)"
+  opened: "<gold><tier></gold> <gray>opened. <gray>(-<cost>, <balance> left)"
   loot_line: "<gray>  <white><amount>x</white> <item>"
   empty: "<gray><tier></gray> was empty. That is a config problem, not bad luck."
   cannot_afford: "<red>A <tier> costs <white><cost></white>. <gray>You have <balance>."
@@ -216,7 +244,7 @@ shop:
   lore_unpriced: "<dark_gray>Not for sale"
   lore_cannot_afford: "<red><short> short"
 
-  purchased: "<green>Bought <white><name></white> <gray>for <white><price></white>. <dark_gray>(<balance>)"
+  purchased: "<green>Bought <white><name></white> <gray>for <white><price></white>. <gray>(<balance>)"
   cannot_afford: "<red><name></red> <gray>costs <white><price></white>. You have <balance>."
   sold_out: "<red><name></red> <gray>is sold out."
   unpriced: "<red><name></red> <gray>has no price set. Tell staff."
@@ -250,7 +278,7 @@ display:
   time_left: "<gray>Left: <white><time>"
   points: "<gray>Points: <white><points>"
   contributed: "<gray>Given: <white><units>"
-  tier_name: "<gold><tier></gold> <dark_gray>(<number>/<total>)"
+  tier_name: "<gold><tier></gold> <gray>(<number>/<total>)"
   tier_progress: "<gray><progress><dark_gray>/<gray><target>"
   stage_two: "<yellow><state>"
   ladder_finished: "<gold>Ladder complete"
@@ -258,3 +286,30 @@ display:
   border_closing: "<red>Border: <white><diameter> <red>closing"
   gate_boss: "<dark_red><name>"
   tier_bar: "<gold><tier></gold> <gray><progress>/<target> (<percent>%)"
+
+# ---------------------------------------------------------------------
+# THE POST HOLOGRAM
+#
+# The floating sign over the contribution barrel. This is the ONLY
+# place that answers "what am I supposed to be doing" for a player who
+# was not online when it was announced - the sidebar has room for a
+# state and nothing else, and the broadcast scrolled away hours ago.
+#
+# So say what the thing IS, not what it is called. "First Footing"
+# means nothing; "everyone online in a full set of iron" means
+# something. These are read raw, without the chat prefix.
+# ---------------------------------------------------------------------
+hologram:
+  tier: "<gold><bold><tier></bold> <gray>(<number>/<total>)"
+  bring: "<gray>Bring to the barrel:"
+  need: "<white><amount>x <yellow><item>"
+  need_more: "<gray>...and <count> more"
+  bring_done: "<green>Everything is in. Stand by."
+  progress: "<gray><progress> / <target>"
+  challenge: "<aqua><bold><name>"
+  challenge_description: "<white><description>"
+  challenge_time: "<gray><seconds>s left"
+  boss: "<dark_red><bold>Kill <name>"
+  shard: "<light_purple><bold>Bring a Border Shard"
+  waiting: "<gray>Waiting..."
+  ladder_finished: "<gold><bold>The ladder is complete"
