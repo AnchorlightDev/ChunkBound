@@ -466,8 +466,19 @@ public final class GateManager {
             // Behind the ring so it lands after the expansion broadcast rather than competing
             // with it. Silent means a restart fast-forward, where re-announcing a shelf that was
             // stocked hours ago would be a lie about when it happened.
-            Bukkit.getScheduler().runTaskLater(plugin,
-                    () -> plugin.shop().announceTierUnlocks(index), 60L);
+            //
+            // Guarded because this is decoration hanging off the pipeline's most important
+            // moment. A shop that failed to load, or a bad entry in shop.yml, must not be able to
+            // throw out of a scheduled task and take a border expansion with it - the tier is the
+            // event, the announcement is a nicety.
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                try {
+                    plugin.shop().announceTierUnlocks(index);
+                } catch (RuntimeException ex) {
+                    plugin.getLogger().warning("Tier " + index + " opened, but announcing its shop"
+                            + " unlocks failed: " + ex);
+                }
+            }, 60L);
         }
 
         // The next tier starts taking contributions once the ring has finished moving, so the

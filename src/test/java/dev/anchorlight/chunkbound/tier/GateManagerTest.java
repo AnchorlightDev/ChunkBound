@@ -54,6 +54,7 @@ class GateManagerTest {
     private BossManager bosses;
     private ChallengeManager challenges;
     private EventSchedule schedule;
+    private dev.anchorlight.chunkbound.shop.ShopService shop;
 
     @BeforeEach
     void setUp() {
@@ -87,6 +88,7 @@ class GateManagerTest {
         schedule = mock(EventSchedule.class);
         StructureGuarantee structures = mock(StructureGuarantee.class);
         PointsManager points = mock(PointsManager.class);
+        shop = mock(dev.anchorlight.chunkbound.shop.ShopService.class);
 
         when(schedule.live()).thenReturn(true);
         when(challenges.startGateChallenge(anyString(), org.mockito.ArgumentMatchers.anyInt()))
@@ -106,6 +108,9 @@ class GateManagerTest {
         when(harness.plugin.schedule()).thenReturn(schedule);
         when(harness.plugin.structures()).thenReturn(structures);
         when(harness.plugin.points()).thenReturn(points);
+        // The gate announces what each tier unlocked in the shop, so the shop is a collaborator
+        // of the tier pipeline now and has to be present for it to walk.
+        when(harness.plugin.shop()).thenReturn(shop);
 
         gates.load();
     }
