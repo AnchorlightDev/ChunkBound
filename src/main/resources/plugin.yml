@@ -13,7 +13,7 @@ softdepend: [RallyPoint]
 commands:
   chunkbound:
     description: ChunkBound staff commands.
-    usage: /chunkbound <status|schedule|tier|portal|shard|post|boss|event|points|reload|reset>
+    usage: /chunkbound <status|schedule|tier|portal|shard|post|boss|event|points|villages|border|reload|reset>
     aliases: [cb]
     permission: chunkbound.admin
   points:

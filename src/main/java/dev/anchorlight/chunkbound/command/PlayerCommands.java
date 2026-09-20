@@ -158,7 +158,7 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
         plugin.messages().sendNamed(player, "contribute.stage_two_running",
                 "tier", tier.name(),
                 "state", state.description(),
-                "reference", tier.stageTwoReference());
+                "reference", plugin.gates().stageTwoName(index));
     }
 
     // ------------------------------------------------------------------- crate

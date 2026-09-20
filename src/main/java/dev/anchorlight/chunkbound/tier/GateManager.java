@@ -542,6 +542,38 @@ public final class GateManager {
         advance(false);
     }
 
+    /**
+     * The human name of a tier's stage two, for anything a player reads.
+     *
+     * <p>{@code Tier.stageTwoReference()} is an internal id - {@code all_in_iron},
+     * {@code chunk_warden}. It was going straight into {@code /contribute} and the sidebar, which
+     * is how a player ended up looking at "challenge running (all_in_iron)" and asking in Discord
+     * what that meant. The id is the key into the config; the name is the thing that was written
+     * to be read.
+     *
+     * <p>Falls back to the id rather than to nothing: a stage two whose reference does not resolve
+     * is a config error, and hiding it would make that error invisible in exactly the place
+     * somebody would notice it.
+     */
+    public String stageTwoName(int tierIndex) {
+        Tier tier = plugin.ladder().at(tierIndex);
+        if (tier == null) {
+            return "";
+        }
+        String reference = tier.stageTwoReference();
+        if (reference == null || reference.isBlank()) {
+            return "";
+        }
+        return switch (tier.stageTwo()) {
+            case BOSS -> {
+                var definition = plugin.bosses().definition(reference);
+                yield definition == null ? reference : definition.plainName();
+            }
+            case CHALLENGE -> plugin.challenges().displayName(reference);
+            default -> reference;
+        };
+    }
+
     /** One line per tier, for {@code /chunkbound status}. */
     public List<String> describeTiers() {
         List<String> out = new ArrayList<>();

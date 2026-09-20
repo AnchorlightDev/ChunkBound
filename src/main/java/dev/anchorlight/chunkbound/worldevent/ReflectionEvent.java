@@ -10,6 +10,7 @@ import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
+import org.bukkit.GameRule;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -56,6 +57,24 @@ import java.util.UUID;
  * <p>This event is why the original build targeted Paper 1.21.9 as a floor - the mannequin entity
  * arrived in snapshot 25w36a. ChunkBound runs on 26.2, so that floor is cleared with room to
  * spare, but the requirement is worth remembering if the platform is ever moved back.
+ *
+ * <h2>The dark</h2>
+ *
+ * <p>Optionally the window runs in forced night with Darkness on everyone. A reflection is a
+ * silhouette wearing your own skin, and in daylight you can see at a glance that it is one -
+ * which is the whole tension of the thing gone in the first second. In the dark it is a shape
+ * moving toward you that looks like a player, and you have to decide what it is.
+ *
+ * <p>This deliberately overlaps {@code FogEvent}, which is the same darkness on its own. They are
+ * different events and stay that way: fog is about the hostiles already out there becoming a
+ * threat, and this is about one specific thing hunting one specific person. Sharing the mechanic
+ * is not the same as being the same event.
+ *
+ * <p><strong>Restoring the world is the fragile part</strong>, and the lesson is borrowed from
+ * fog: the previous time and daylight-cycle rule are captured <em>before</em> anything is forced.
+ * Capturing them afterwards reads back the already-forced night and restores the world to
+ * permanent darkness - and the base class's running flag is what stops a second {@code begin}
+ * from doing exactly that.
  */
 public final class ReflectionEvent extends WorldEvent {
 
@@ -78,6 +97,10 @@ public final class ReflectionEvent extends WorldEvent {
     private final Random random = new Random();
     /** Keyed by owner UUID: a player has at most one reflection. */
     private final Map<UUID, Mirror> mirrors = new HashMap<>();
+
+    /** World state captured before the dark is forced, so end() can put it back. -1 when unset. */
+    private long previousTime = -1;
+    private boolean previousDaylightCycle = true;
 
     public ReflectionEvent(ChunkBoundPlugin plugin) {
         super(plugin, "reflection");
@@ -120,9 +143,66 @@ public final class ReflectionEvent extends WorldEvent {
         }
         plugin.getLogger().info("The Reflection spawned " + spawned + " mannequin(s).");
 
+        // After the spawn, not before: an event that finds nobody to mirror ends immediately, and
+        // forcing night only to restore it in the same tick is a visible flicker in the sky for
+        // no reason. It also means the darkness loop's first pass already has mirrors to read.
+        applyDark(world);
+
         track(Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L));
         track(Bukkit.getScheduler().runTaskLater(plugin, this::finish,
                 Math.max(20L, config().getInt("window_seconds", 120) * 20L)));
+    }
+
+    /**
+     * Forces night and Darkness for the window, if configured.
+     *
+     * <p>Captured before anything is changed - see the note on the class. The Darkness is applied
+     * as a short effect on a refreshing loop rather than one long one, again as fog does it: a
+     * single effect covering the whole window survives a death and a bucket of milk, and would
+     * outlast the event if the window ended early.
+     */
+    private void applyDark(World world) {
+        if (!config().getBoolean("dark.enabled", true)) {
+            return;
+        }
+        if (config().getBoolean("dark.force_night", true)) {
+            previousTime = world.getTime();
+            Boolean cycle = world.getGameRuleValue(GameRule.DO_DAYLIGHT_CYCLE);
+            previousDaylightCycle = cycle == null || cycle;
+            world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
+            world.setTime(config().getLong("dark.night_time", 18000L));
+        }
+        int amplifier = Math.max(0, config().getInt("dark.darkness_amplifier", 0));
+        track(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                if (player.getGameMode() == GameMode.SPECTATOR
+                        || !player.getWorld().equals(world)) {
+                    continue;
+                }
+                // Only the people actually being hunted. Somebody in the Nether is not part of
+                // this, and blinding them would be the event reaching outside its own premise.
+                if (mirrors.containsKey(player.getUniqueId())) {
+                    player.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS,
+                            200, amplifier, false, false, false));
+                }
+            }
+        }, 20L, 40L));
+    }
+
+    /** Puts the sky and everyone's vision back. Safe when the dark was never applied. */
+    private void clearDark() {
+        World world = plugin.overworld();
+        if (world != null && previousTime >= 0) {
+            world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, previousDaylightCycle);
+            world.setTime(config().getBoolean("dark.dawn_on_end", false)
+                    ? config().getLong("dark.end_time", 0L)
+                    : previousTime);
+        }
+        previousTime = -1;
+        // Cleared rather than left to tick out, so the window closing is something players see.
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            player.removePotionEffect(PotionEffectType.DARKNESS);
+        }
     }
 
     /**
@@ -446,6 +526,7 @@ public final class ReflectionEvent extends WorldEvent {
 
     @Override
     protected void end() {
+        clearDark();
         // Anything still standing vanishes in particles: no penalty, no reward.
         for (Mirror mirror : mirrors.values()) {
             Entity entity = Bukkit.getEntity(mirror.entity);

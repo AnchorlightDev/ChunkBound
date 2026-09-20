@@ -217,8 +217,14 @@ public final class DisplayManager {
                         "progress", banked, "target", required));
             } else {
                 lines.add(MiniMessages.plain(messages.raw("display.stage_two"),
-                        "state", state.description(),
-                        "reference", tier.stageTwoReference()));
+                        "state", state.description()));
+                // The name on its own line. "challenge running" alone is the state and not the
+                // task, which is exactly what sent players to Discord to ask what to do.
+                String named = plugin.gates().stageTwoName(tierIndex);
+                if (!named.isBlank()) {
+                    lines.add(MiniMessages.plain(messages.raw("display.stage_two_named"),
+                            "reference", named));
+                }
             }
         }
         lines.add("");

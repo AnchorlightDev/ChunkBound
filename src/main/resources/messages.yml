@@ -300,7 +300,11 @@ display:
   contributed: "<gray>Given: <white><units>"
   tier_name: "<gold><tier></gold> <gray>(<number>/<total>)"
   tier_progress: "<gray><progress><dark_gray>/<gray><target>"
+  # <reference> is the stage two's NAME, not its id. Leaving it out is
+  # what made the sidebar read "challenge running" and nothing else -
+  # true, and no use to anyone who missed the broadcast.
   stage_two: "<yellow><state>"
+  stage_two_named: "<yellow><reference>"
   ladder_finished: "<gold>Ladder complete"
   border: "<gray>Border: <white><diameter>"
   border_closing: "<red>Border: <white><diameter> <red>closing"

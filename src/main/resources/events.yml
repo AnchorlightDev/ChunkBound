@@ -297,6 +297,32 @@ spawner_tower:
 # which is a legitimate way to survive one.
 reflection:
   window_seconds: 120
+
+  # THE DARK.
+  #
+  # A reflection is a silhouette wearing your own skin. In daylight you
+  # can tell at a glance that it is one, which is the whole tension of
+  # the thing gone in the first second; in the dark it is a shape
+  # moving toward you that looks like a player.
+  #
+  # Only the people who HAVE a reflection are blinded - someone in the
+  # Nether is not part of this, and the night is forced on the
+  # overworld only.
+  #
+  # This is the same mechanic as the fog event, deliberately. Fog is
+  # about the hostiles already out there becoming a threat; this is one
+  # specific thing hunting one specific person. Sharing a mechanic is
+  # not being the same event.
+  dark:
+    enabled: true
+    force_night: true
+    night_time: 18000
+    darkness_amplifier: 0
+    # Off by default: the reflection window is short, and shoving the
+    # world to dawn afterwards would rewrite a night the players were
+    # already having. Fog does the opposite because it runs longer.
+    dawn_on_end: false
+    end_time: 0
   health: 20.0
   move_speed: 0.22
   attack_reach: 2.2
