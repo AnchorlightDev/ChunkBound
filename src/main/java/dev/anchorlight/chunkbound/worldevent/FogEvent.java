@@ -1,6 +1,7 @@
 package dev.anchorlight.chunkbound.worldevent;
 
 import dev.anchorlight.chunkbound.ChunkBoundPlugin;
+import dev.anchorlight.stonelib.time.Durations;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
 import org.bukkit.Location;
@@ -65,7 +66,7 @@ public final class FogEvent extends WorldEvent {
 
         titleAll("event.fog_title", "event.fog_subtitle");
         sound("sound", "ambient.cave");
-        announce("event.fog_start", "seconds", durationSeconds());
+        announce("event.fog_start", "seconds", Durations.full(durationSeconds()));
 
         int amplifier = Math.max(0, config().getInt("darkness_amplifier", 0));
         // A refreshing loop rather than one long effect: a single long Darkness would survive a

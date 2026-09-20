@@ -10,6 +10,7 @@ import dev.anchorlight.chunkbound.challenge.ChallengeDefs.TimedType;
 import dev.anchorlight.stonelib.scaling.ScaledTarget;
 import dev.anchorlight.stonelib.scaling.Scaling;
 import dev.anchorlight.stonelib.sound.Sounds;
+import dev.anchorlight.stonelib.time.Durations;
 import dev.anchorlight.stonelib.yaml.YamlStore;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
@@ -574,7 +575,7 @@ public final class ChallengeManager {
         plugin.messages().sendNamed(Bukkit.getServer(), "challenge.timed_started",
                 "name", definition.name(),
                 "description", definition.description(),
-                "seconds", definition.durationSeconds(),
+                "seconds", Durations.full(definition.durationSeconds()),
                 "target", effectiveTarget(definition));
         Sounds.toAll(plugin.configs().challenges()
                 .getString("timed_start_sound", "block.note_block.pling"), 1.0f, 1.2f);
@@ -588,7 +589,7 @@ public final class ChallengeManager {
         long remaining = running.secondsRemaining();
         if (running.definition.countdownSeconds().contains((int) remaining)) {
             plugin.messages().sendNamed(Bukkit.getServer(), "challenge.timed_countdown",
-                    "name", running.definition.name(), "seconds", remaining);
+                    "name", running.definition.name(), "seconds", Durations.full(remaining));
         }
         switch (running.definition.type()) {
             case ALL_FULL_HEALTH_AND_HUNGER -> {

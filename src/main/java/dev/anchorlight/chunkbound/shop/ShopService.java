@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.StringJoiner;
 
 /**
  * ChunkBound's shop: the deterministic alternative to gambling on crates.
@@ -132,9 +133,17 @@ public final class ShopService implements ShopContext {
      * here is expensive limited-stock frontier gear rather than RuinRun's targeted chaos
      * purchases - see {@code EventSchedule#lateShopOpen} for why.
      */
+    /** Prefix of a tier-gated visibility tag: {@code tier:4}. */
+    private static final String TIER_PREFIX = "tier:";
+
     @Override
     public boolean visible(Player viewer, String visibleWhen) {
-        return switch (visibleWhen.toLowerCase(Locale.ROOT)) {
+        String tag = visibleWhen.toLowerCase(Locale.ROOT);
+        Integer tier = tierOf(tag);
+        if (tier != null) {
+            return plugin.gates().isOpen(tier);
+        }
+        return switch (tag) {
             case VISIBLE_LATE -> plugin.schedule().lateShopOpen();
             case VISIBLE_SHARD_WANTED -> plugin.gates().stageTwoState()
                     == dev.anchorlight.chunkbound.tier.GateState.SHARD_AWAITED;
@@ -144,6 +153,71 @@ public final class ShopService implements ShopContext {
                 yield false;
             }
         };
+    }
+
+    /**
+     * The tier number in a {@code tier:N} visibility tag, or null when the tag is not one.
+     *
+     * <p>Tags are numbered by the tier's <em>position</em>, one-based, because that is the number
+     * players see everywhere else - the sidebar says "(4/9)", not "index 3". Writing
+     * {@code tier:4} in shop.yml and having it key off the fourth tier is the only reading that
+     * does not need a footnote.
+     */
+    private static Integer tierOf(String tag) {
+        if (!tag.startsWith(TIER_PREFIX)) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(tag.substring(TIER_PREFIX.length()).trim()) - 1;
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    /**
+     * Entries that become visible when {@code tierIndex} opens, so the moment can be announced.
+     *
+     * <p>A shop entry that silently appears in a menu nobody has open is not a reward, it is a
+     * thing players discover by accident three hours later. The announcement is most of the value
+     * of gating the shop at all.
+     */
+    public List<ShopEntry> unlockedAtTier(int tierIndex) {
+        List<ShopEntry> out = new ArrayList<>();
+        for (ShopCategory category : catalog.categories()) {
+            for (ShopEntry entry : category.entries()) {
+                if (entry.visibleWhen() == null) {
+                    continue;
+                }
+                Integer tier = tierOf(entry.visibleWhen().toLowerCase(Locale.ROOT));
+                if (tier != null && tier == tierIndex) {
+                    out.add(entry);
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Announces what a tier just put on the shelves.
+     *
+     * <p>Named in the message along with the command, because "new items in the shop" is a
+     * sentence a player has to act on to learn anything from, and most will not.
+     */
+    public void announceTierUnlocks(int tierIndex) {
+        List<ShopEntry> unlocked = unlockedAtTier(tierIndex);
+        if (unlocked.isEmpty()) {
+            return;
+        }
+        StringJoiner names = new StringJoiner("<gray>, <white>");
+        for (ShopEntry entry : unlocked) {
+            names.add(dev.anchorlight.stonelib.message.MiniMessages.plain(entry.name()));
+        }
+        plugin.messages().sendNamed(org.bukkit.Bukkit.getServer(), "shop.tier_unlocked",
+                "count", unlocked.size(), "items", names.toString());
+        Sounds.toAll(plugin.configs().shop().getString("unlock_sound",
+                "block.beacon.activate"), 1.0f, 1.2f);
+        plugin.getLogger().info("Tier " + (tierIndex + 1) + " unlocked " + unlocked.size()
+                + " shop entry(s).");
     }
 
     @Override

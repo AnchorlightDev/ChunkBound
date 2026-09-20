@@ -82,8 +82,15 @@ public final class EventSchedule {
         return clock.remaining();
     }
 
+    /**
+     * Time left, as hours, minutes and seconds.
+     *
+     * <p>Not {@code clock.remainingShort()}, which is StoneLib's two-unit compact form: past an
+     * hour that drops the seconds, so the sidebar sits on "56h 20m" for a full minute at a time
+     * and reads as frozen rather than as counting down.
+     */
     public String remainingShort() {
-        return clock.remainingShort();
+        return Durations.full(clock.remaining());
     }
 
     public boolean simulating() {
@@ -175,7 +182,7 @@ public final class EventSchedule {
     public String nextBoundary() {
         if (preEvent()) {
             return "event opens in "
-                    + Durations.compact(Duration.between(java.time.Instant.now(), clock.start()));
+                    + Durations.full(Duration.between(java.time.Instant.now(), clock.start()));
         }
         if (finished()) {
             return "none - the event is closed";
@@ -186,15 +193,15 @@ public final class EventSchedule {
 
         if (p < penalty) {
             return "death penalty arms at p=" + trim(penalty)
-                    + " (" + Durations.compact(clock.untilProgress(penalty)) + ")";
+                    + " (" + Durations.full(clock.untilProgress(penalty)) + ")";
         }
         if (p < late) {
             return "frontier shop opens at p=" + trim(late)
-                    + " (" + Durations.compact(clock.untilProgress(late)) + ")";
+                    + " (" + Durations.full(clock.untilProgress(late)) + ")";
         }
         if (!inEndgame()) {
             Duration until = remaining().minus(countdownBeforeEnd());
-            return "final countdown and border collapse begin in " + Durations.compact(until);
+            return "final countdown and border collapse begin in " + Durations.full(until);
         }
         return "event ends in " + remainingShort();
     }

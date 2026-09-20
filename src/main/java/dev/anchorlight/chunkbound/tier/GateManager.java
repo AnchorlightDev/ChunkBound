@@ -411,7 +411,7 @@ public final class GateManager {
         Tier tier = plugin.ladder().at(stageTwoTier);
         plugin.getLogger().warning("SHARD VALVE TRIPPED on tier "
                 + (tier == null ? stageTwoTier : tier.id()) + " after "
-                + Durations.compact(Duration.ofMillis(waited))
+                + Durations.full(Duration.ofMillis(waited))
                 + " with no shard handed in. Shard price is now x"
                 + plugin.configs().tiers().getDouble("shard_valve.price_multiplier", 0.5)
                 + " in the shop and its crate weight is x"
@@ -461,6 +461,13 @@ public final class GateManager {
         if (adopted > 0) {
             plugin.getLogger().info("Tier " + tier.id() + " brought " + adopted
                     + " new village(s) into reach.");
+        }
+        if (!silent) {
+            // Behind the ring so it lands after the expansion broadcast rather than competing
+            // with it. Silent means a restart fast-forward, where re-announcing a shelf that was
+            // stocked hours ago would be a lie about when it happened.
+            Bukkit.getScheduler().runTaskLater(plugin,
+                    () -> plugin.shop().announceTierUnlocks(index), 60L);
         }
 
         // The next tier starts taking contributions once the ring has finished moving, so the
@@ -541,7 +548,7 @@ public final class GateManager {
             }
             if (state == GateState.SHARD_AWAITED) {
                 line.append(" ").append(shardsHandedIn).append("/").append(tier.shardCount())
-                        .append(" waited=").append(Durations.compact(shardWait()))
+                        .append(" waited=").append(Durations.full(shardWait()))
                         .append(valveTripped ? " VALVE" : "");
             }
             out.add(line.toString());

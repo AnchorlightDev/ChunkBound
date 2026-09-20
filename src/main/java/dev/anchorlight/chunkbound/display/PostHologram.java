@@ -8,6 +8,7 @@ import dev.anchorlight.chunkbound.contribute.ContributionPost;
 import dev.anchorlight.chunkbound.tier.Tier;
 import dev.anchorlight.stonelib.hologram.HologramService;
 import dev.anchorlight.stonelib.message.MiniMessages;
+import dev.anchorlight.stonelib.time.Durations;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -257,7 +258,7 @@ public final class PostHologram {
         for (var active : plugin.challenges().active()) {
             if (active.definition().id().equalsIgnoreCase(id)) {
                 lines.add(MiniMessages.parse(raw("hologram.challenge_time"),
-                        "seconds", active.secondsRemaining()));
+                        "seconds", Durations.full(active.secondsRemaining())));
                 return;
             }
         }

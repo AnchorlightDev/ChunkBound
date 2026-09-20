@@ -1,6 +1,7 @@
 package dev.anchorlight.chunkbound.command;
 
 import dev.anchorlight.chunkbound.ChunkBoundPlugin;
+import dev.anchorlight.stonelib.time.Durations;
 import dev.anchorlight.chunkbound.challenge.ChallengeDefs.ServerGoal;
 import dev.anchorlight.chunkbound.challenge.ChallengeDefs.Solo;
 import dev.anchorlight.chunkbound.tier.GateState;
@@ -200,7 +201,7 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
         for (var running : plugin.challenges().active()) {
             plugin.messages().sendNamed(player, "challenge.timed_line",
                     "name", running.definition().name(),
-                    "seconds", running.secondsRemaining());
+                    "seconds", Durations.full(running.secondsRemaining()));
         }
     }
 

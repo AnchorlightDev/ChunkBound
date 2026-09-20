@@ -109,9 +109,37 @@ gadgets:
 #   amount        stack size
 #   price         in points
 #   stock         optional; how many exist for the WHOLE event
-#   visible_when  optional; late_game or shard_wanted
+#   visible_when  optional; late_game, shard_wanted, or tier:N
 #   action        ITEM | SHARD | CRATE | SUPPLY_DROP | SUMMON_BOSS | GADGET
 #   args          action arguments
+#
+# ---------------------------------------------------------------------
+# TIER GATING
+#
+#   visible_when: "tier:4"
+#
+# hides an entry until the FOURTH tier is open. Numbered by position,
+# one-based, matching the "(4/9)" a player sees on the sidebar - not by
+# internal index, which would need a footnote every time.
+#
+# Two reasons to gate on a tier rather than on progress:
+#
+#   - It is EARNED rather than waited for. The late category opens at a
+#     fixed fraction of the clock whether or not the community has done
+#     anything; a tier gate opens because they pushed the bar.
+#   - It paces the shop against the ladder instead of against the
+#     event. Selling Nether gear before anyone can reach the Nether is
+#     a dead entry taking up a slot.
+#
+# Each unlock is announced in chat, by name, with the command - an item
+# that silently appears in a menu nobody has open is something players
+# find by accident hours later, and the announcement is most of the
+# value of gating at all.
+# ---------------------------------------------------------------------
+
+# Played when a tier puts something new on the shelves.
+unlock_sound: "block.beacon.activate"
+
 # =====================================================================
 categories:
 
@@ -145,12 +173,18 @@ categories:
         material: OBSIDIAN
         amount: 4
         price: 55
+        # Lands the tier before the ladder starts asking for netherrack, so
+        # it appears exactly when it becomes the thing you want.
+        visible_when: "tier:3"
         lore: ["<gray>For the portal you have not built yet."]
       - id: ender_pearls
         name: "<dark_aqua>Ender Pearls"
         material: ENDER_PEARL
         amount: 4
         price: 70
+        # The End slice of the ladder appears at tier 8; before that these
+        # are a slot taken up by something nobody has a use for.
+        visible_when: "tier:6"
 
   crates:
     display_name: "<aqua>Crates"
@@ -175,7 +209,11 @@ categories:
         price: 90
         action: CRATE
         args: { tier: rare }
-        lore: ["<gray>Worth banking for.", "<dark_gray>Can contain a Border Shard."]
+        # Holds a shard chance, so it is a lottery ticket on the ladder
+        # itself. Not from the first evening, when nobody has the points to
+        # make that a decision rather than a whim.
+        visible_when: "tier:2"
+        lore: ["<gray>Worth banking for.", "<gray>Can contain a Border Shard."]
 
   progression:
     display_name: "<gold>Progression"
@@ -198,6 +236,9 @@ categories:
         icon: FIREWORK_ROCKET
         price: 120
         action: SUPPLY_DROP
+        # "Somewhere near you" is the hub while the border is three chunks
+        # wide, which makes it a worse crate for fifteen times the price.
+        visible_when: "tier:2"
         lore: ["<gray>A crate, somewhere near you."]
 
   frontier:

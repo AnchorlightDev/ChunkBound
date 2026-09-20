@@ -62,7 +62,7 @@ event:
 
   fog_title: "<dark_gray>THE FOG"
   fog_subtitle: "<gray>You are not alone out here"
-  fog_start: "<gray>The light goes out. <gray>It holds for <white><seconds></white> seconds."
+  fog_start: "<gray>The light goes out. <gray>It holds for <white><seconds></white>."
   fog_end: "<gray>The fog lifts. <green>+<points> <gray>for surviving it. <gray>(<balance>)"
 
   tower_broadcast: "<dark_red>A tower has risen at <white><x>, <y>, <z></white><dark_red>. Something is pouring out of it."
@@ -182,15 +182,15 @@ challenge:
   goal_line_done: "<gray>  <strikethrough><name></strikethrough> done"
   solo_line: "<gray>  <white><name></white> <gray>- <description> (<points>p)"
   solo_line_done: "<gray>  <strikethrough><name></strikethrough> claimed"
-  timed_line: "<yellow>  <name></yellow> <gray>- <white><seconds></white>s left"
+  timed_line: "<yellow>  <name></yellow> <gray>- <white><seconds></white> left"
 
   solo_complete: "<green><name></green> <gray>- <white>+<points></white> points. <gray>(<balance>)"
   goal_complete: "<green><name></green> <gray>complete. <gray>(target <target>)"
   goal_contributor_payout: "<green>+<points> points <gray>for your share of <white><name></white>. <gray>(<balance>)"
   goal_flat_bonus: "<green>+<points> <gray>from the community goal. <gray>(<balance>)"
 
-  timed_started: "<gold><name></gold> <gray>- <description> <white>(<seconds>s, target <target>)"
-  timed_countdown: "<yellow><name></yellow> <gray>- <white><seconds></white>s left"
+  timed_started: "<gold><name></gold> <gray>- <description> <white>(<seconds>, target <target>)"
+  timed_countdown: "<yellow><name></yellow> <gray>- <white><seconds></white> left"
   timed_success: "<green><name></green> <gray>done."
   timed_failed: "<red><name></red> <gray>failed."
   timed_reward: "<green>+<points> points <gray>from <white><name></white>. <gray>(<balance>)"
@@ -230,6 +230,7 @@ crate:
 # SHOP
 # ---------------------------------------------------------------------
 shop:
+  tier_unlocked: "<gold>The border opened the shop up. <white><count></white> new: <white><items></white>. <gray>Open it with <white>/shop"
   menu_title: "<dark_gray>Shop"
   category_title: "<dark_gray><category>"
   category_lore: "<gray>Click to browse"
@@ -308,7 +309,7 @@ hologram:
   progress: "<gray><progress> / <target>"
   challenge: "<aqua><bold><name>"
   challenge_description: "<white><description>"
-  challenge_time: "<gray><seconds>s left"
+  challenge_time: "<gray><seconds> left"
   boss: "<dark_red><bold>Kill <name>"
   shard: "<light_purple><bold>Bring a Border Shard"
   waiting: "<gray>Waiting..."

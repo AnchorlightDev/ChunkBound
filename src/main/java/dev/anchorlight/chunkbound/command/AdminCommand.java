@@ -396,7 +396,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
             send(sender, "<gray>Shard price: <white>" + plugin.shards().price());
             send(sender, "<gray>Valve tripped: <white>" + plugin.gates().shardValveTripped());
             send(sender, "<gray>Waiting: <white>"
-                    + dev.anchorlight.stonelib.time.Durations.compact(plugin.gates().shardWait()));
+                    + dev.anchorlight.stonelib.time.Durations.full(plugin.gates().shardWait()));
         }
 
         @Override
