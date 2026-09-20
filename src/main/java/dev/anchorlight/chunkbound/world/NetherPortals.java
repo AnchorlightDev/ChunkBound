@@ -1,8 +1,8 @@
 package dev.anchorlight.chunkbound.world;
 
 import dev.anchorlight.chunkbound.ChunkBoundPlugin;
-import dev.anchorlight.stonelib.storage.LocationCodec;
 import dev.anchorlight.stonelib.yaml.YamlStore;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -44,7 +44,7 @@ public final class NetherPortals {
     public void load() {
         portals.clear();
         for (String raw : store.raw().getStringList(KEY)) {
-            Location location = LocationCodec.deserialize(raw);
+            Location location = parse(raw);
             if (location != null) {
                 portals.add(location);
             }
@@ -57,10 +57,54 @@ public final class NetherPortals {
     private void save() {
         List<String> encoded = new ArrayList<>();
         for (Location location : portals) {
-            encoded.add(LocationCodec.serialize(location));
+            encoded.add(serialise(location));
         }
         store.set(KEY, encoded);
         store.save();
+    }
+
+    /*
+     * Written here rather than with StoneLib's LocationCodec, which lives in the `storage` module.
+     * That module is deliberately shaded OUT of this plugin - it is the database path, and
+     * dropping it is what makes "no database, nothing leaves this world" true of the artifact
+     * rather than only of the code that calls into it. Reaching into it for a four-field string
+     * codec is exactly the accident the pom warns about: it would bring the SQLite and MySQL
+     * drivers back with it.
+     *
+     * Block precision on purpose. A portal is a block, and storing the fractional position of
+     * whichever of its blocks the event happened to hand back would make two records of the same
+     * portal look different.
+     */
+
+    private static String serialise(Location location) {
+        return location.getWorld().getName() + "," + location.getBlockX() + ","
+                + location.getBlockY() + "," + location.getBlockZ();
+    }
+
+    private Location parse(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String[] parts = raw.split(",");
+        if (parts.length != 4) {
+            plugin.getLogger().warning("Malformed Nether portal record '" + raw + "' - ignored.");
+            return null;
+        }
+        World world = Bukkit.getWorld(parts[0]);
+        if (world == null) {
+            // Not malformed - a world that is not loaded yet, or has been renamed. Dropping the
+            // record silently would lose a portal that is still standing.
+            plugin.getLogger().warning("Nether portal record is in unknown world '" + parts[0]
+                    + "' - ignored this boot.");
+            return null;
+        }
+        try {
+            return new Location(world, Integer.parseInt(parts[1]),
+                    Integer.parseInt(parts[2]), Integer.parseInt(parts[3]));
+        } catch (NumberFormatException ex) {
+            plugin.getLogger().warning("Malformed Nether portal record '" + raw + "' - ignored.");
+            return null;
+        }
     }
 
     /**

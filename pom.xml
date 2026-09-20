@@ -222,8 +222,14 @@
                     <exclude>dev/anchorlight/stonelib/messaging/**</exclude>
                     <exclude>dev/anchorlight/stonelib/permission/**</exclude>
                     <exclude>dev/anchorlight/stonelib/vanish/**</exclude>
-                    <!-- Unused: no holograms and no custom rendering in this event. -->
-                    <exclude>dev/anchorlight/stonelib/hologram/**</exclude>
+                    <!--
+                      `hologram` is IN: the contribution post carries a floating sign. It was
+                      excluded as unused, and the exclusion outlived that being true - the build
+                      stayed green because the module is on the compile classpath and only the
+                      SHADED artifact drops it, so the failure was a NoClassDefFoundError at
+                      plugin enable and nowhere earlier.
+                    -->
+                    <!-- Unused: no custom rendering in this event. -->
                     <exclude>dev/anchorlight/stonelib/render/**</exclude>
                   </excludes>
                 </filter>
