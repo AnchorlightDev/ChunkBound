@@ -53,6 +53,16 @@ public final class ContributionManager {
     /** The tier currently taking contributions, or -1 when none is active. */
     private int activeTier = -1;
 
+    /**
+     * The highest fill milestone already announced for the active tier.
+     *
+     * <p>Deliberately not persisted. On a restart mid-tier it starts at zero and the next
+     * contribution re-announces whichever milestone the bar is already past - one extra chime
+     * after a restart. The alternative, persisting it, buys nothing and adds a field that has to
+     * stay in step with the progress map it describes.
+     */
+    private int milestoneAnnounced;
+
     /** The resolved requirement for {@link #activeTier}. Never recomputed while it is active. */
     private Requirement locked = Requirement.empty();
 
@@ -134,6 +144,7 @@ public final class ContributionManager {
         activeTier = tier.index();
         progress.clear();
         contributions.clear();
+        milestoneAnnounced = 0;
 
         double populationScale =
                 ScaledTarget.compute(tier.scaling(), plugin.population().peak()) / 100.0;
@@ -171,6 +182,7 @@ public final class ContributionManager {
         locked = Requirement.empty();
         progress.clear();
         contributions.clear();
+        milestoneAnnounced = 0;
         save();
     }
 
@@ -277,6 +289,9 @@ public final class ContributionManager {
         store.markDirty();
 
         boolean filled = banked() >= required();
+        if (!filled) {
+            announceMilestone();
+        }
         return new Result(accepted, amount - accepted, filled, material);
     }
 
@@ -364,6 +379,40 @@ public final class ContributionManager {
                 "ui.toast.challenge_complete"), 1.0f, 1.0f);
     }
 
+    /**
+     * A rising chime as the shared bar fills past a quarter, a half and three quarters.
+     *
+     * <p>Stage one is the long part of a tier and the only feedback it had was the bar itself,
+     * which a player carrying cobblestone back and forth is not looking at. A server-wide sound at
+     * the quarters is what makes someone else's hand-in audible - the point of a shared goal is
+     * knowing other people are pushing it.
+     *
+     * <p>Completion is not a milestone here: {@code payout} already sounds
+     * {@code stage_one_complete_sound}, and firing both would double up on the one beat that
+     * already lands.
+     */
+    private void announceMilestone() {
+        if (!plugin.configs().tiers().getBoolean("milestones.enabled", true)) {
+            return;
+        }
+        int percent = (int) Math.floor(fraction() * 100);
+        int reached = percent >= 75 ? 75 : percent >= 50 ? 50 : percent >= 25 ? 25 : 0;
+        if (reached <= milestoneAnnounced) {
+            return;
+        }
+        milestoneAnnounced = reached;
+        // Pitch climbs with the bar, so the three are distinguishable without reading anything.
+        float pitch = switch (reached) {
+            case 25 -> 1.0f;
+            case 50 -> 1.2f;
+            default -> 1.5f;
+        };
+        Sounds.toAll(plugin.configs().tiers()
+                .getString("milestones.sound", "block.note_block.chime"), 0.8f, pitch);
+        plugin.messages().sendNamed(Bukkit.getServer(), "contribute.milestone",
+                "percent", reached, "progress", banked(), "target", required());
+    }
+
     /** Staff reset. Wipes contributions so the ladder can start again from the bottom. */
     public void reset() {
         activeTier = -1;
@@ -371,6 +420,7 @@ public final class ContributionManager {
         progress.clear();
         contributions.clear();
         lifetime.clear();
+        milestoneAnnounced = 0;
         save();
     }
 }

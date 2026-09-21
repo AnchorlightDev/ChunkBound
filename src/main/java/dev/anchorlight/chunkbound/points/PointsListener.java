@@ -1,6 +1,7 @@
 package dev.anchorlight.chunkbound.points;
 
 import dev.anchorlight.chunkbound.ChunkBoundPlugin;
+import dev.anchorlight.stonelib.sound.Sounds;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -51,6 +52,9 @@ public final class PointsListener implements Listener {
                 plugin.points().add(player.getUniqueId(), grant);
                 plugin.messages().sendNamed(player, "points.join_grant",
                         "points", grant, "balance", plugin.points().balance(player.getUniqueId()));
+                Sounds.toPlayer(player, plugin.configs().main()
+                        .getString("points.join_grant_sound", "entity.experience_orb.pickup"),
+                        0.7f, 1.2f);
             }
         }
         plugin.display().addPlayer(player);
@@ -77,6 +81,11 @@ public final class PointsListener implements Listener {
         if (lost > 0) {
             plugin.messages().sendNamed(player, "points.death_penalty",
                     "points", lost, "balance", plugin.points().balance(player.getUniqueId()));
+            // A death that costs points should not feel like a free one. The grace period ending
+            // is a rule change the player is told about once; this is what makes it audible every
+            // time after that, on the death screen where the message is easy to scroll past.
+            Sounds.toPlayer(player, plugin.configs().main()
+                    .getString("points.death_penalty.sound", "entity.villager.no"), 0.8f, 0.7f);
         } else if (plugin.schedule().live() && toldAboutFreeDeaths.add(player.getUniqueId())) {
             // Once per session. It is reassurance about the rules, not news, and repeating it on
             // every death during the grace period turns a run of bad luck into a wall of identical

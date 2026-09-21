@@ -51,6 +51,14 @@ config-version: 1
 
 purchase_sound: "entity.experience_orb.pickup"
 
+# Opening /shop, and the one "no" note shared by every way a purchase
+# can fail - too expensive, sold out, unpriced, not unlocked yet, or a
+# delivery that fell over. One sound for all of them on purpose: the
+# message already says which, the sound only has to say "that did not
+# go through".
+menu_open_sound: "block.barrel.open"
+refused_sound: "block.note_block.bass"
+
 # Base shard price. Falls by tiers.yml shard_valve.price_multiplier
 # while the anti-deadlock valve is tripped.
 shard_price: 400

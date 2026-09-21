@@ -166,6 +166,7 @@ contribute:
   usage_hint: "<gray>/contribute all  -  hand in everything useful"
   post_protected: "<red>That is the contribution post. It stays where it is."
   platform_protected: "<red>The hub platform stays put."
+  milestone: "<aqua><percent>%</aqua> <gray>of the tier is in. <white><progress></white>/<white><target></white>"
   payout_share: "<green>+<points> points <gray>for <white><units></white> units toward <white><tier></white>. <gray>(<balance> total)"
   payout_flat: "<green>+<points> <gray>for the tier. <gray>(<balance>)"
 

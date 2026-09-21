@@ -404,6 +404,10 @@ public final class BorderManager {
         collapsing = true;
         long span = Math.max(1, seconds);
         world.getWorldBorder().setSize(target, TimeUnit.SECONDS, span);
+        // Every expansion is announced with a sound; the one contraction in the whole event was
+        // the one thing that happened in silence. The ring closing is the ending starting.
+        Sounds.toAll(plugin.configs().border().getString("collapse_sound",
+                "block.end_portal.spawn"), 1.0f, 0.6f);
         plugin.getLogger().info("Border collapse started: " + Math.round(current) + " -> "
                 + Math.round(target) + " over " + span + "s.");
     }

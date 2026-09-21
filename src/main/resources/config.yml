@@ -64,11 +64,15 @@ points:
   # is not about the leaderboard - it is so a new arrival can buy
   # anything at all.
   join_grant: 40
+  join_grant_sound: "entity.experience_orb.pickup"
 
   death_penalty:
     # A fraction, so it stretches: the first third of the run is free.
     starts_at_progress: 0.333
     amount: 5
+    # So a death that costs points does not feel like a free one. The
+    # penalty message is easy to miss on the death screen.
+    sound: "entity.villager.no"
 
 # ---------------------------------------------------------------------
 # ENDGAME

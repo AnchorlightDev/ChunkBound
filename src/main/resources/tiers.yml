@@ -144,6 +144,21 @@ shard_valve:
 
 stage_one_complete_sound: "ui.toast.challenge_complete"
 
+# ---------------------------------------------------------------------
+# STAGE ONE MILESTONES
+#
+# A server-wide chime as the shared bar crosses a quarter, a half and
+# three quarters, pitch rising each time. Stage one is the long part of
+# a tier, and somebody hauling cobblestone is not watching the sidebar
+# - this is what makes another player's hand-in audible.
+#
+# Completion is NOT a milestone: stage_one_complete_sound already marks
+# it, and both would double up on the same beat.
+# ---------------------------------------------------------------------
+milestones:
+  enabled: true
+  sound: "block.note_block.chime"
+
 # =====================================================================
 # THE LADDER
 #

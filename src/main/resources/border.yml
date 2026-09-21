@@ -40,6 +40,10 @@ damage_buffer: 2.0
 expansion_seconds: 45
 expansion_sound: "entity.ender_dragon.growl"
 
+# The endgame contraction. Distinct from expansion_sound and pitched
+# down: this is the only time the ring ever closes.
+collapse_sound: "block.end_portal.spawn"
+
 # Pull everyone in to see the ring move, if RallyPoint is present.
 rally_on_expansion: true
 

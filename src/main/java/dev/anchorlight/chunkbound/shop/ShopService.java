@@ -89,6 +89,8 @@ public final class ShopService implements ShopContext {
             plugin.messages().sendNamed(player, "shop.empty");
             return;
         }
+        Sounds.toPlayer(player, plugin.configs().shop()
+                .getString("menu_open_sound", "block.barrel.open"), 0.7f, 1.4f);
         view.openMenu(player);
     }
 
@@ -326,15 +328,26 @@ public final class ShopService implements ShopContext {
                 Sounds.toPlayer(buyer, plugin.configs().shop()
                         .getString("purchase_sound", "entity.experience_orb.pickup"), 0.8f, 1.2f);
             }
-            case UNPRICED -> plugin.messages().sendNamed(buyer, "shop.unpriced",
-                    "name", plainName(entry));
-            case SOLD_OUT -> plugin.messages().sendNamed(buyer, "shop.sold_out",
-                    "name", plainName(entry));
-            case CANNOT_AFFORD -> plugin.messages().sendNamed(buyer, "shop.cannot_afford",
-                    "name", plainName(entry), "price", price(entry), "balance", balance(buyer));
-            case DELIVERY_FAILED -> plugin.messages().sendNamed(buyer, "shop.delivery_failed",
-                    "name", plainName(entry));
+            case UNPRICED -> {
+                plugin.messages().sendNamed(buyer, "shop.unpriced", "name", plainName(entry));
+                refusalSound(buyer);
+            }
+            case SOLD_OUT -> {
+                plugin.messages().sendNamed(buyer, "shop.sold_out", "name", plainName(entry));
+                refusalSound(buyer);
+            }
+            case CANNOT_AFFORD -> {
+                plugin.messages().sendNamed(buyer, "shop.cannot_afford",
+                        "name", plainName(entry), "price", price(entry), "balance", balance(buyer));
+                refusalSound(buyer);
+            }
+            case DELIVERY_FAILED -> {
+                plugin.messages().sendNamed(buyer, "shop.delivery_failed",
+                        "name", plainName(entry));
+                refusalSound(buyer);
+            }
             case REFUSED -> {
+                refusalSound(buyer);
                 // A refusal reason that names a message key is sent as one; anything else is a
                 // condition tag, which means the entry simply is not open yet.
                 if (detail != null && detail.startsWith("shop.")) {
@@ -345,6 +358,19 @@ public final class ShopService implements ShopContext {
                 }
             }
         }
+    }
+
+    /**
+     * The "no" note, for every way a purchase can fail.
+     *
+     * <p>One sound rather than one per outcome on purpose. The buyer does not need to hear the
+     * difference between sold out and too expensive - the message says which - they need to know
+     * the click did not go through, and a success that chimes against a failure that makes no
+     * sound at all is easy to misread as lag.
+     */
+    private void refusalSound(Player buyer) {
+        Sounds.toPlayer(buyer, plugin.configs().shop()
+                .getString("refused_sound", "block.note_block.bass"), 0.6f, 0.8f);
     }
 
     private static String plainName(ShopEntry entry) {
