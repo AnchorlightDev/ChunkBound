@@ -1068,6 +1068,18 @@ public final class BossInstance {
         }
     }
 
+    /**
+     * Every id this fight owns - the boss's own members and its guards.
+     *
+     * <p>Read by the stray sweeper. A boss is persistent and never despawns, so the sweeper has to
+     * be able to tell the one that is being fought from the one a restart left standing.
+     */
+    public List<UUID> trackedIds() {
+        List<UUID> out = new ArrayList<>(members);
+        out.addAll(minions);
+        return out;
+    }
+
     private List<Entity> liveMinions() {
         List<Entity> out = new ArrayList<>();
         for (UUID uuid : minions) {

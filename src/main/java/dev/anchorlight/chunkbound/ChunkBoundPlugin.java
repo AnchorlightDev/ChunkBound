@@ -99,6 +99,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
     private StartingKit startingKit;
     private NetherPortals netherPortals;
     private ChallengeListener challengeListener;
+    private dev.anchorlight.chunkbound.util.StraySweeper strays;
 
     private BukkitTask upkeepTask;
 
@@ -271,6 +272,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
 
     private void registerListeners() {
         challengeListener = new ChallengeListener(this);
+        strays = new dev.anchorlight.chunkbound.util.StraySweeper(this);
         var manager = getServer().getPluginManager();
         manager.registerEvents(new PointsListener(this), this);
         manager.registerEvents(challengeListener, this);
@@ -279,6 +281,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         manager.registerEvents(new BossListener(this), this);
         manager.registerEvents(new dev.anchorlight.chunkbound.worldevent.WorldEventListener(this), this);
         manager.registerEvents(new VillageListener(this), this);
+        manager.registerEvents(strays, this);
         // One listener covers every StoneLib menu the plugin opens, including the shop.
         manager.registerEvents(new MenuListener(), this);
     }
@@ -315,6 +318,10 @@ public final class ChunkBoundPlugin extends JavaPlugin {
     private void applyPhaseOnStartup() {
         // A crash mid-Reflection can leave mannequins standing. Sweep before anything else runs.
         worldEvents.sweepStrays();
+        // And the rest of it: event mobs and bosses are spawned non-despawning on purpose, so a
+        // restart mid-event is the one thing their own cleanup cannot cover. Loaded chunks now;
+        // the listener gets the others as they come in.
+        strays.sweepLoaded();
 
         if (schedule.preEvent()) {
             getLogger().info("PRE-EVENT: opens " + clock().formatted(clock().start())

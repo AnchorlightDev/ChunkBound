@@ -6,6 +6,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -208,6 +209,11 @@ public final class WorldEventManager {
 
     public WorldEvent active() {
         return active;
+    }
+
+    /** Every registered event, running or not. The stray sweeper filters on {@code running()}. */
+    public Collection<WorldEvent> all() {
+        return events.values();
     }
 
     public List<String> eventIds() {

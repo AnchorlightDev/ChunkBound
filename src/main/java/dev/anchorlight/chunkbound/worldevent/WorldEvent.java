@@ -154,6 +154,16 @@ public abstract class WorldEvent {
         return new NamespacedKey(plugin, "world_event");
     }
 
+    /**
+     * The ids this event is still accounting for.
+     *
+     * <p>Read by the stray sweeper, which removes tagged entities that no running event claims.
+     * Without this the sweeper could not tell a leftover from a mob the event is using right now.
+     */
+    public List<UUID> trackedIds() {
+        return List.copyOf(spawned);
+    }
+
     protected List<Entity> spawnedEntities() {
         List<Entity> out = new ArrayList<>();
         for (UUID uuid : spawned) {
