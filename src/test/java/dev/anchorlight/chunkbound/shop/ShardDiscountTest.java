@@ -29,9 +29,13 @@ import static org.mockito.Mockito.when;
  *
  * <p>The valve exists to break a stall: when a shard tier has been waiting too long, shards get
  * cheaper and commoner so the ladder can move again. It was worth nothing. StoneLib's
- * {@code ShopView} charges {@code entry.price()} - the static number in shop.yml - and
- * {@code ShopContext} has no hook to price an entry, so the discount only ever reached the menu
- * lore and the chat messages. The charge stayed at the full config price.
+ * {@code ShopView} charged {@code entry.price()} - the static number in shop.yml - while
+ * ChunkBound computed the discount privately, so the discount only ever reached the menu lore and
+ * the chat messages. The charge stayed at the full config price.
+ *
+ * <p>The seam is now {@code ShopContext.price(ShopEntry)}, which the engine uses for the quote and
+ * the charge alike. These tests drive the same order {@code ShopView.purchase} does, so a
+ * regression in either half shows up here.
  *
  * <p>What that looked like in play: the shard discounted from 400 to 200, a player holding 309,
  * and the server answering <em>"Border Shard costs 200. You have 309."</em> while refusing the
@@ -98,10 +102,10 @@ class ShardDiscountTest {
         MockBukkit.unmock();
     }
 
-    /** The order ShopView.purchase uses: refuse() sees the entry, then trySpend gets a bare int. */
+    /** The order ShopView.purchase uses: resolve the price through the hook, then charge it. */
     private boolean buy(Player buyer, ShopEntry target) {
         shop.refuse(buyer, target);
-        return shop.trySpend(buyer, target.price());
+        return shop.trySpend(buyer, shop.price(target));
     }
 
     @Test
@@ -135,24 +139,17 @@ class ShardDiscountTest {
         buy(player, shard);
         assertEquals(BALANCE - DISCOUNTED, points.balance(player.getUniqueId()));
 
-        // What ShopView does when delivery fails: refund(entry.price()), the config number again.
-        shop.refund(player, shard.price());
+        // What ShopView does when delivery fails: refunds the same number it charged.
+        shop.refund(player, shop.price(shard));
 
         assertEquals(BALANCE, points.balance(player.getUniqueId()),
                 "refunding the config price for a discounted shard would mint 200 points");
     }
 
     @Test
-    void theLatchDoesNotLeakIntoTheNextPurchase() {
-        ShopEntry shard = entry("border_shard", "SHARD", CONFIG_PRICE);
-        buy(player, shard);
-        // Every path out of ShopView.purchase ends in onOutcome, which releases the latch.
-        shop.onOutcome(player, shard, dev.anchorlight.stonelib.shop.ShopContext.Outcome.PURCHASED, null);
-
-        points.set(player.getUniqueId(), 500);
-        assertTrue(buy(player, entry("bread", "ITEM", 120)));
-
-        assertEquals(380, points.balance(player.getUniqueId()),
-                "a stale latch would price the next item as a shard");
+    void theHookQuotesTheDiscountForAShardAndConfigForEverythingElse() {
+        assertEquals(DISCOUNTED, shop.price(entry("border_shard", "SHARD", CONFIG_PRICE)),
+                "the engine reads this for both the quote and the charge");
+        assertEquals(120, shop.price(entry("bread", "ITEM", 120)));
     }
 }

@@ -56,18 +56,6 @@ public final class ShopService implements ShopContext {
     private final ShopStock stock = new ShopStock();
     private final ShopView view;
 
-    /**
-     * The entry {@link ShopView#purchase} is part-way through, so the charge can be the dynamic
-     * price rather than the config one.
-     *
-     * <p>{@code ShopContext.trySpend} and {@code refund} are handed a bare {@code int} that
-     * {@code ShopView} has already read off the entry, and there is no hook to price an entry.
-     * {@code refuse} is the last callback before the charge and the only one that sees the entry,
-     * so it is where this is caught. Single-threaded and cleared in {@code onOutcome}, which every
-     * path out of a purchase goes through.
-     */
-    private ShopEntry charging;
-
     public ShopService(ChunkBoundPlugin plugin, YamlStore store) {
         this.plugin = plugin;
         this.store = store;
@@ -127,22 +115,12 @@ public final class ShopService implements ShopContext {
 
     @Override
     public boolean trySpend(Player player, int price) {
-        return plugin.points().trySpend(player.getUniqueId(), charged(price));
+        return plugin.points().trySpend(player.getUniqueId(), price);
     }
 
     @Override
     public void refund(Player player, int price) {
-        plugin.points().add(player.getUniqueId(), charged(price));
-    }
-
-    /**
-     * What the buyer is actually charged, which for a shard is not what config says.
-     *
-     * <p>Falls back to the offered price when nothing is mid-purchase, so a caller that reaches
-     * {@code trySpend} by some other route still pays something sane rather than nothing.
-     */
-    private int charged(int offered) {
-        return charging == null ? offered : priceOf(charging);
+        plugin.points().add(player.getUniqueId(), price);
     }
 
     // ------------------------------------------------------------ visibility
@@ -244,7 +222,6 @@ public final class ShopService implements ShopContext {
 
     @Override
     public String refuse(Player buyer, ShopEntry entry) {
-        charging = entry;
         if (!plugin.schedule().live()) {
             return "shop.not_live";
         }
@@ -344,7 +321,7 @@ public final class ShopService implements ShopContext {
         switch (outcome) {
             case PURCHASED -> {
                 plugin.messages().sendNamed(buyer, "shop.purchased",
-                        "name", plainName(entry), "price", priceOf(entry),
+                        "name", plainName(entry), "price", price(entry),
                         "balance", balance(buyer));
                 Sounds.toPlayer(buyer, plugin.configs().shop()
                         .getString("purchase_sound", "entity.experience_orb.pickup"), 0.8f, 1.2f);
@@ -354,7 +331,7 @@ public final class ShopService implements ShopContext {
             case SOLD_OUT -> plugin.messages().sendNamed(buyer, "shop.sold_out",
                     "name", plainName(entry));
             case CANNOT_AFFORD -> plugin.messages().sendNamed(buyer, "shop.cannot_afford",
-                    "name", plainName(entry), "price", priceOf(entry), "balance", balance(buyer));
+                    "name", plainName(entry), "price", price(entry), "balance", balance(buyer));
             case DELIVERY_FAILED -> plugin.messages().sendNamed(buyer, "shop.delivery_failed",
                     "name", plainName(entry));
             case REFUSED -> {
@@ -368,8 +345,6 @@ public final class ShopService implements ShopContext {
                 }
             }
         }
-        // Every path out of ShopView.purchase ends here, so this is where the latch is released.
-        charging = null;
     }
 
     private static String plainName(ShopEntry entry) {
@@ -382,13 +357,14 @@ public final class ShopService implements ShopContext {
      * <p>A shard entry is priced dynamically so the anti-deadlock valve can discount it, which a
      * static config price cannot express.
      *
-     * <p>This is the number the menu lore, the receipt and the refusal all quote, and - via
-     * {@link #charged(int)} - the number actually taken. Those used to disagree: the display was
-     * this, the charge was {@code entry.price()}, and a valve discount was therefore worth nothing
-     * but a misleading price tag. A player holding 309 with the shard discounted to 200 was told
-     * "Border Shard costs 200. You have 309." and refused, because the charge was still 400.
+     * <p>StoneLib calls this for the quote <em>and</em> the charge, so the two cannot drift. They
+     * did once: this was a private helper driving only the lore and the messages while the engine
+     * billed {@code entry.price()}. A valve discount was then worth nothing but a misleading price
+     * tag - a player holding 309, with the shard discounted from 400 to 200, was told "Border
+     * Shard costs 200. You have 309." and refused.
      */
-    private int priceOf(ShopEntry entry) {
+    @Override
+    public int price(ShopEntry entry) {
         return "SHARD".equals(entry.action()) ? plugin.shards().price() : entry.price();
     }
 
@@ -413,7 +389,7 @@ public final class ShopService implements ShopContext {
     @Override
     public List<Component> entryLore(ShopEntry entry, Player viewer, int remaining) {
         List<Component> lore = new ArrayList<>();
-        int price = priceOf(entry);
+        int price = price(entry);
 
         if (price < 0) {
             lore.add(noItalic(MiniMessages.parse(plugin.messages().raw("shop.lore_unpriced"))));
