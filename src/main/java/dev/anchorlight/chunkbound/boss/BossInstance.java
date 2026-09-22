@@ -379,10 +379,6 @@ public final class BossInstance {
                             Duration.ofMillis(700))));
         }
         Sounds.toAll(definition.raw().getString("spawn_sound", "entity.wither.spawn"), 1.0f, 0.8f);
-
-        if (definition.raw().getBoolean("rally_on_spawn", false)) {
-            plugin.rallyPoint().pullAll(at, "boss spawn");
-        }
     }
 
     private void startTasks() {

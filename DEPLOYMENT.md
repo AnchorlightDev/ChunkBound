@@ -10,7 +10,6 @@ Written for: whoever is running the ChunkBound test event.
 | Java to run | **21+** |
 | JDK to build | **25** |
 | Plugin jar | `target/ChunkBound-1.0.0.jar` (~890 KB, shaded) |
-| Soft depend | RallyPoint — optional, skipped silently if absent |
 
 ## Building
 

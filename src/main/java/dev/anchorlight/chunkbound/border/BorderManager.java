@@ -332,13 +332,6 @@ public final class BorderManager {
                 "entity.ender_dragon.growl"), 1.0f, 1.0f);
         messages.sendNamed(Bukkit.getServer(), "border.expansion_broadcast",
                 "diameter", (long) target, "tier", reason);
-
-        if (plugin.configs().border().getBoolean("rally_on_expansion", true)) {
-            Location hub = plugin.hubLocation();
-            if (hub != null) {
-                plugin.rallyPoint().pullAll(hub, "border expansion");
-            }
-        }
     }
 
     /** Staff override. Still animated, so the ring does not snap. */

@@ -149,7 +149,6 @@ bosses:
     bossbar_radius: 72
     payout: 45
     killer_bonus: 10
-    rally_on_spawn: true
 
   # Tier 7. Does not move - it drags you to IT. Pursuit is disabled
   # per-boss because it would be meaningless.
@@ -173,7 +172,6 @@ bosses:
     bossbar_radius: 80
     payout: 70
     killer_bonus: 15
-    rally_on_spawn: true
 
   # Tier 9, the last fight. A pack sharing one health pool: killing one
   # enrages the rest rather than thinning them.
@@ -198,4 +196,3 @@ bosses:
     bossbar_radius: 90
     payout: 120
     killer_bonus: 25
-    rally_on_spawn: true

@@ -157,7 +157,6 @@ and run `/chunkbound post set`. Players cannot break it.
 
 - `/chunkbound status` — phase, border, tier states, dimensions reached, End route
 - `/chunkbound schedule` — window parsed, next boundary sensible
-- RallyPoint present? The startup block says. Absent is fine, pulls are just skipped
 
 ---
 

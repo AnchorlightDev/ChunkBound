@@ -6,10 +6,6 @@ authors: [Anchorlight]
 description: A border-expansion event. The server starts in one chunk and pushes the wall outward together.
 website: https://anchorlight.dev
 
-# RallyPoint is used to pull players in for a border expansion or a boss spawn.
-# Soft: the hook no-ops when it is absent, and nothing else depends on it.
-softdepend: [RallyPoint]
-
 commands:
   chunkbound:
     description: ChunkBound staff commands.

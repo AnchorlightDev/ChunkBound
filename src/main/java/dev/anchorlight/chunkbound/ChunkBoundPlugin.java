@@ -14,7 +14,6 @@ import dev.anchorlight.chunkbound.contribute.ContributionPost;
 import dev.anchorlight.chunkbound.crate.CrateManager;
 import dev.anchorlight.chunkbound.display.DisplayManager;
 import dev.anchorlight.chunkbound.endgame.EndgameManager;
-import dev.anchorlight.chunkbound.integration.RallyPointHook;
 import dev.anchorlight.chunkbound.points.PointsListener;
 import dev.anchorlight.chunkbound.points.PointsManager;
 import dev.anchorlight.chunkbound.shard.BorderShard;
@@ -91,7 +90,6 @@ public final class ChunkBoundPlugin extends JavaPlugin {
     private WorldEventManager worldEvents;
     private DisplayManager display;
     private EndgameManager endgame;
-    private RallyPointHook rallyPoint;
     private HubBuilding hubBuilding;
     private StructureGuarantee structures;
     private PortalDecision portal;
@@ -137,7 +135,6 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         dimensions = new DimensionState(stateStore, getLogger());
         dimensions.load();
 
-        rallyPoint = new RallyPointHook(this);
         shards = new BorderShard(this);
         gadgets = new Gadgets(this);
 
@@ -444,7 +441,6 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         getLogger().info("End route: " + portal.describe());
         getLogger().info("Villages: " + villages.villages().size() + " adopted, "
                 + villages.questCount() + " quest(s).");
-        getLogger().info("RallyPoint: " + (rallyPoint.present() ? "present" : "absent"));
         getLogger().info("-------------------------------------------");
     }
 
@@ -536,10 +532,6 @@ public final class ChunkBoundPlugin extends JavaPlugin {
 
     public EndgameManager endgame() {
         return endgame;
-    }
-
-    public RallyPointHook rallyPoint() {
-        return rallyPoint;
     }
 
     public StructureGuarantee structures() {

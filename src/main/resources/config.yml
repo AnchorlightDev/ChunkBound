@@ -248,13 +248,5 @@ display:
   hologram_icon_waiting: BARREL
   hologram_icon_done: NETHER_STAR
 
-# ---------------------------------------------------------------------
-# RALLYPOINT (soft depend)
-#
-# Skipped silently when RallyPoint is absent.
-# ---------------------------------------------------------------------
-rallypoint:
-  pull_command: "rallypoint pullall <world> <x> <y> <z>"
-
 autosave_seconds: 300
 upkeep_ticks: 100
