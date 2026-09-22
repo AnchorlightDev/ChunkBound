@@ -3,6 +3,7 @@ package dev.anchorlight.chunkbound.worldevent;
 import dev.anchorlight.chunkbound.ChunkBoundPlugin;
 import dev.anchorlight.chunkbound.world.Ground;
 import dev.anchorlight.stonelib.loot.LootTable;
+import dev.anchorlight.stonelib.message.MiniMessages;
 import dev.anchorlight.stonelib.sound.Sounds;
 import dev.anchorlight.stonelib.world.Terrain;
 import org.bukkit.Bukkit;
@@ -11,6 +12,7 @@ import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.Container;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -32,7 +34,9 @@ import java.util.Random;
  *
  * <p><strong>How much it destroys.</strong> Here the terrain inside the ring is the resource supply
  * for the next tier and quite possibly somebody has built on it, so the crater stays modest and
- * refuses to break anything it should not. The reward is the ore it drops, not the hole.
+ * refuses to break anything it should not. The reward is what it brought down, not the hole -
+ * and that arrives in a container rather than loose on the ground, for the reason set out on
+ * {@link #placePayload}.
  *
  * <p><strong>Whether it reads as a meteor.</strong> A bowl scooped out of the ground is a hole -
  * players called the first version a pit, and they were right. What makes a crater legible is
@@ -214,13 +218,10 @@ public final class MeteorEvent extends WorldEvent {
         int removed = carveBowl(world, target, radius, depth, scorch);
         raiseRim(world, target, radius, scorch);
         placeCore(world, target, depth);
+        // Before the fires, not after - see placePayload.
+        int delivered = placePayload(world, target, depth);
         lightFires(world, target, radius);
         scatterEjecta(world, target, radius, scorch);
-
-        LootTable loot = LootTable.fromSection(config(), "loot", plugin.getLogger());
-        List<ItemStack> items = loot.isEmpty() ? List.of()
-                : loot.roll(Math.max(1, config().getInt("rolls", 4)));
-        items.forEach(item -> world.dropItemNaturally(target.clone().add(0, 1, 0), item));
 
         double damage = config().getDouble("damage", 6.0);
         double damageRadius = radius + 2.0;
@@ -232,7 +233,7 @@ public final class MeteorEvent extends WorldEvent {
         }
         announce("event.meteor_impact", "x", target.getBlockX(), "z", target.getBlockZ());
         plugin.getLogger().info("Meteor impact at " + Terrain.describe(target)
-                + ": " + removed + " blocks removed, " + items.size() + " stack(s) dropped.");
+                + ": " + removed + " blocks removed, " + delivered + " stack(s) in the payload.");
     }
 
     /**
@@ -344,6 +345,95 @@ public final class MeteorEvent extends WorldEvent {
                 }
             }
         }
+    }
+
+    /**
+     * The payload: a container in the bottom of the crater holding what came down with the meteor.
+     *
+     * <p>This used to be loose item drops, and for an entire event nobody got a single one -
+     * players reported meteors as giving nothing but the blackstone and magma the crater is built
+     * from, which is an exact description of what was left. The event lights fires in its own bowl,
+     * because fire still burning in it is part of what makes the scar read as an impact rather than
+     * a dig, and then dropped the loot into that same bowl. Item entities burn. The loot table was
+     * fine; it was being destroyed a second after it existed.
+     *
+     * <p>A container fixes that outright rather than by degree. Nothing in one can burn, nothing
+     * can be washed or knocked into a hole, and nothing runs out on the five-minute item timer
+     * while the crater is still a long walk away on the far side of the ring. It is also a shape
+     * players already know from the supply drop, which is worth more than novelty here.
+     *
+     * <p><strong>Placed before the fires are lit, not after.</strong> {@code lightFires} refuses to
+     * put fire next to anything burnable, and a barrel is wood - but that check can only see blocks
+     * that exist when it runs. A payload placed afterwards would have fires burning against it.
+     *
+     * <p>Untracked, like the crater and for the same reason as the supply drop's chest: someone may
+     * be two hundred blocks away and walking toward it, and a container that evaporates on a timer
+     * is worse than one that has been emptied.
+     *
+     * @return how many stacks it holds, or 0 if there was nothing to deliver
+     */
+    private int placePayload(World world, Location target, int depth) {
+        LootTable loot = LootTable.fromSection(config(), "loot", plugin.getLogger());
+        if (loot.isEmpty()) {
+            plugin.getLogger().warning("Meteor has an empty loot table - the crater will be bare.");
+            return 0;
+        }
+        List<ItemStack> items = loot.roll(Math.max(1, config().getInt("rolls", 4)));
+        Material material = Material.matchMaterial(
+                config().getString("payload_material", "BARREL"));
+        Block block = payloadBlock(world, target, depth);
+        if (material == null || block == null) {
+            // Better a pile that might burn than a crater with nothing in it at all. Loud, because
+            // a mistyped payload_material would otherwise reproduce the exact bug this replaced.
+            plugin.getLogger().warning("Meteor could not place a payload container at "
+                    + Terrain.describe(target) + " - falling back to loose drops, which the"
+                    + " crater's fires may destroy.");
+            items.forEach(item -> world.dropItemNaturally(target.clone().add(0, 1, 0), item));
+            return items.size();
+        }
+        block.setType(material, false);
+        if (!(block.getState() instanceof Container named)) {
+            plugin.getLogger().warning("Meteor payload_material '" + material
+                    + "' is not a container - falling back to loose drops.");
+            items.forEach(item -> world.dropItemNaturally(target.clone().add(0, 1, 0), item));
+            return items.size();
+        }
+        // NAME FIRST, THEN FILL, AND DO NOT SWAP THESE.
+        //
+        // A BlockState is a snapshot taken when getState() was called, but getInventory() on a
+        // PLACED one reaches through to the real block. update() then writes the snapshot back -
+        // including the inventory it captured, which was empty. Filling before naming therefore
+        // loses the entire payload, silently, with every log line still reading as a success.
+        // That is the same shape of failure this method was written to end, so it is worth the
+        // second getState() to stay out of it.
+        named.customName(MiniMessages.parse(plugin.messages().raw("event.meteor_payload")));
+        named.update();
+
+        if (!(block.getState() instanceof Container container)) {
+            plugin.getLogger().warning("Meteor payload container vanished at "
+                    + Terrain.describe(target) + " - falling back to loose drops.");
+            items.forEach(item -> world.dropItemNaturally(target.clone().add(0, 1, 0), item));
+            return items.size();
+        }
+        items.forEach(item -> container.getInventory().addItem(item));
+        return items.size();
+    }
+
+    /**
+     * Where the payload sits: the first clear block above the impactor lump, at the centre.
+     *
+     * <p>Scanned rather than computed from {@code crater_depth} and {@code core_radius}. Those are
+     * both config, and an offset derived from them by hand is a sum that goes wrong silently the
+     * first time either is retuned - the symptom being a barrel buried inside the core.
+     */
+    private Block payloadBlock(World world, Location target, int depth) {
+        for (int y = target.getBlockY() - depth; y <= target.getBlockY() + 1; y++) {
+            Block block = world.getBlockAt(target.getBlockX(), y, target.getBlockZ());
+            if (block.getType().isAir() && block.getRelative(0, -1, 0).getType().isSolid()) {
+                return block;
+            }
+        }
+        return null;
     }
 
     /** A few fires still burning in the bowl. They go out on their own; that is fine. */

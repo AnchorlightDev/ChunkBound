@@ -105,12 +105,24 @@ public final class Gadgets {
         return section == null ? plugin.configs().shop().createSection("gadgets") : section;
     }
 
-    /** Builds the item a player receives when they buy a gadget. */
-    public ItemStack item(Gadget gadget) {
+    /**
+     * What the gadget does, as configured lore lines.
+     *
+     * <p>Read by the shop menu as well as by the item, so the shelf and the thing on it cannot
+     * disagree. The alternative was a second copy of each description in {@code shop.yml} as entry
+     * lore, which would have drifted the first time one of the numbers above it changed.
+     */
+    public List<Component> lore(Gadget gadget) {
         List<Component> lore = new ArrayList<>();
         for (String line : config().getStringList(gadget.name().toLowerCase(Locale.ROOT) + ".lore")) {
             lore.add(MiniMessages.parse(line).decoration(TextDecoration.ITALIC, false));
         }
+        return lore;
+    }
+
+    /** Builds the item a player receives when they buy a gadget. */
+    public ItemStack item(Gadget gadget) {
+        List<Component> lore = new ArrayList<>(lore(gadget));
         lore.add(MiniMessages.parse(plugin.messages().raw("shop.gadget_single_use"))
                 .decoration(TextDecoration.ITALIC, false));
 

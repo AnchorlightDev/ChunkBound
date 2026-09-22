@@ -75,6 +75,9 @@ event:
   supply_drop_bought: "<yellow><player></yellow> has called in a supply drop at <white><x>, <y>, <z></white>."
   meteor_incoming: "<red>Something is falling toward <white><x>, <z></white> <red>- <white><seconds></white> seconds."
   meteor_impact: "<dark_red>Impact at <white><x>, <z></white><dark_red>. Something came down with it."
+  # The name on the container in the crater floor, so opening it says
+  # what it is rather than looking like a barrel somebody left there.
+  meteor_payload: "<gold>Meteorite Payload"
 
   blood_moon_title: "<dark_red>BLOOD MOON"
   blood_moon_subtitle: "<gray>Something is awake"

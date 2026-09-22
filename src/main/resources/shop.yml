@@ -161,21 +161,27 @@ categories:
         material: BREAD
         amount: 16
         price: 10
+        lore: ["<gray>Sixteen loaves, so food stops being a decision."]
       - id: torches
         name: "<white>Torches"
         material: TORCH
         amount: 32
         price: 8
+        lore:
+          - "<gray>Thirty-two, for the hole you are about to dig."
+          - "<dark_gray>Lit ground is ground nothing spawns on."
       - id: iron
         name: "<white>Iron Ingot"
         material: IRON_INGOT
         amount: 8
         price: 30
+        lore: ["<gray>Tools, armour, buckets. The answer to most of it."]
       - id: coal
         name: "<white>Coal"
         material: COAL
         amount: 16
         price: 14
+        lore: ["<gray>Smelting fuel, and torches without spending the wood."]
       - id: obsidian
         name: "<light_purple>Obsidian"
         material: OBSIDIAN
@@ -193,6 +199,9 @@ categories:
         # The End slice of the ladder appears at tier 8; before that these
         # are a slot taken up by something nobody has a use for.
         visible_when: "tier:6"
+        lore:
+          - "<gray>Four throws. For the stronghold, or for the drop you"
+          - "<gray>would not otherwise walk away from."
 
   crates:
     display_name: "<aqua>Crates"
@@ -205,12 +214,14 @@ categories:
         price: 8
         action: CRATE
         args: { tier: common }
+        lore: ["<gray>A handful of something. Cheap enough not to think about."]
       - id: crate_mid
         name: "<aqua>Reinforced Crate"
         icon: BARREL
         price: 25
         action: CRATE
         args: { tier: mid }
+        lore: ["<gray>Better odds, and more of them per pull."]
       - id: crate_rare
         name: "<light_purple>Vault Crate"
         icon: ENDER_CHEST
@@ -263,20 +274,27 @@ categories:
         price: 450
         stock: 3
         enchantments: { "minecraft:sharpness": 4 }
-        lore: ["<dark_gray>Three exist. That is all."]
+        lore:
+          - "<gray>Sharpness IV. Brought for a gate boss, not for a mob wave."
+          - "<dark_gray>Three exist. That is all."
       - id: war_plate
         name: "<red>War Plate"
         material: DIAMOND_CHESTPLATE
         price: 500
         stock: 3
         enchantments: { "minecraft:protection": 4 }
-        lore: ["<dark_gray>Three exist. That is all."]
+        lore:
+          - "<gray>Protection IV. The difference between a bad pull and a death."
+          - "<dark_gray>Three exist. That is all."
       - id: gapple
         name: "<gold>Enchanted Golden Apple"
         material: ENCHANTED_GOLDEN_APPLE
         amount: 1
         price: 350
         stock: 8
+        lore:
+          - "<gray>Absorption and resistance, long enough to finish the fight"
+          - "<gray>you were losing."
       - id: gadget_shove
         name: "<white>Shove"
         icon: PISTON

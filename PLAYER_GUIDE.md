@@ -185,7 +185,8 @@ Every so often, without warning:
 - **A supply drop.** A crate lands somewhere inside the border with a beacon beam over it. First
   there gets it.
 - **A meteor.** You get about ten seconds of warning and a column of flame at the impact point —
-  move. It leaves a small crater with ore in it. It will not break bedrock, chests, or portals.
+  move. It leaves a small crater, still burning, with a barrel of what it brought down sitting in
+  the bottom of it. Climb in and open it. It will not break bedrock, chests, or portals.
 - **The fog.** The light goes out and holds. Nothing new spawns — but everything already out there
   starts actively hunting, and you cannot see it coming. Short, on purpose.
 - **A tower.** One rises somewhere visible, pouring mobs out of its base. The objective is the

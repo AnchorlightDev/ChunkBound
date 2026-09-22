@@ -417,6 +417,15 @@ public final class ShopService implements ShopContext {
         List<Component> lore = new ArrayList<>();
         int price = price(entry);
 
+        // A gadget's description lives in the `gadgets` block next to the numbers that define it,
+        // not in its shop entry. Pulled in here so the shelf says what the thing does without a
+        // second copy of the wording in shop.yml.
+        if ("GADGET".equals(entry.action())) {
+            Gadgets.Gadget gadget = plugin.gadgets().parse(entry.arg("gadget", null));
+            if (gadget != null) {
+                lore.addAll(plugin.gadgets().lore(gadget));
+            }
+        }
         if (price < 0) {
             lore.add(noItalic(MiniMessages.parse(plugin.messages().raw("shop.lore_unpriced"))));
             return lore;
