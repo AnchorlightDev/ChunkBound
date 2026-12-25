@@ -2,8 +2,8 @@
 
 ## 1.0.1 - 2026-12-25
 
-The final release. Bug fixes only: nothing to change in your config, and state files from 1.0.0 load
-as they are. The project is archived after this.
+Bug fixes only: nothing to change in your config, and state files from 1.0.0 load as they are. No new
+work is planned after this, but the project is still supported on request.
 
 ### Tiers and contributions
 

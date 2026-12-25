@@ -6,8 +6,8 @@ The server begins confined to a single 16x16 chunk. The world border is the spin
 progression: everything the community does is in service of pushing it outward. The event ends with
 a dragon fight.
 
-> **This project is archived.** 1.0.1 is the final release. There will be no further updates, fixes or
-> support. The code stays here to read, build or fork.
+> **This project is supported on request.** No new work is planned after 1.0.1, but we will pick it up
+> again if someone asks, or if our partner decides to run the event again.
 >
 > What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 

@@ -4,8 +4,8 @@ Written for: whoever is hosting the event and has the console open.
 
 For install and build steps see [DEPLOYMENT.md](DEPLOYMENT.md). This is about running it.
 
-> **This project is archived.** 1.0.1 is the final release. There will be no further updates, fixes or
-> support. The code stays here to read, build or fork.
+> **This project is supported on request.** No new work is planned after 1.0.1, but we will pick it up
+> again if someone asks, or if our partner decides to run the event again.
 
 ---
 
