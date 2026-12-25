@@ -5,14 +5,12 @@ import dev.anchorlight.stonelib.scaling.ScaledTarget;
 /**
  * One rung of the border ladder.
  *
- * <p>Compare with RuinRun's tier, which is {@code (diameter, triggeredBy, boss,
- * unlockHintProgress)} - a single named goal and a mandatory boss. ChunkBound splits that in two:
- * stage one is always a resource requirement, and stage two is one of three variants, so
- * {@code boss} becomes optional and sits beside {@code challenge} and {@code shardCount} as one of
- * three possible stage-two references.
+ * <p>Stage one is always a resource requirement. Stage two is one of three variants, and only the
+ * matching one of {@code boss}, {@code challenge} and {@code shardCount} is used.
  *
- * @param index              position in the ladder, 0-based
- * @param id                 stable identifier, used in state files and staff commands
+ * @param index              position in the ladder, 0-based. State files and staff commands refer
+ *                           to a tier by this.
+ * @param id                 stable identifier from {@code tiers.yml}, used in log lines
  * @param name               display name
  * @param diameter           the border diameter this tier opens out to
  * @param requirement        the authored stage-one requirement, before gating and scaling
@@ -22,8 +20,8 @@ import dev.anchorlight.stonelib.scaling.ScaledTarget;
  * @param challenge          challenge id, for {@link StageTwo#CHALLENGE}
  * @param shardCount         shards required, for {@link StageTwo#SHARD}
  * @param unlockHintProgress where this tier is <em>expected</em> to land as a fraction of the
- *                           event. Pacing guidance for the schedule report only; it never gates
- *                           anything, so a community that races ahead is not held back.
+ *                           event, or -1 when not set. A pacing note for whoever edits the ladder:
+ *                           nothing reads it, so a community that races ahead is not held back.
  */
 public record Tier(int index, String id, String name, double diameter,
                    Requirement requirement, ScaledTarget.Spec scaling,

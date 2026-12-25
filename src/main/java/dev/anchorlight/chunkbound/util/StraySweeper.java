@@ -26,16 +26,17 @@ import java.util.UUID;
  * <h2>Why this exists</h2>
  *
  * <p>Every mob the world events and the bosses spawn is marked
- * {@code setRemoveWhenFarAway(false)}, and the boss and the Nether breach mobs are
+ * {@code setRemoveWhenFarAway(false)}, and some, such as the boss and the Nether breach mobs, are
  * {@code setPersistent(true)} on top of that. That is deliberate and correct while the thing is
  * running: an event mob that despawns because the last defender walked away turns the event into a
  * no-op, and a gate boss that vanishes on a chunk unload softlocks the tier behind it.
  *
  * <p>The cost is that none of them can ever go away by themselves. The only thing that removes
  * them is the owning {@code WorldEvent.stop()} or {@code BossInstance.cleanup()}, and both of those
- * work off a list of ids held <em>in memory</em>. A crash, a {@code /reload}, or a restart during
- * a fight throws that list away while the mobs stay in the world - immortal, unowned, and
- * invisible to every later cleanup pass.
+ * work off a list of ids held <em>in memory</em>. A crash skips them altogether. A clean restart or a
+ * {@code /reload} does run them, but can miss mobs in chunks that are not loaded. Either way the list
+ * is then gone while the mobs stay in the world: never despawning, unowned, and invisible to every
+ * later cleanup pass.
  *
  * <p>Inside a border a couple of hundred blocks across, over a multi-day event with restarts, that
  * accumulates. The symptom is not a crash: it is the server spending its tick budget on entity AI
@@ -46,7 +47,7 @@ import java.util.UUID;
  *
  * <p>Both spawners already stamp what they create - {@code chunkbound:world_event} on event mobs,
  * {@code chunkbound:boss_id} on bosses and their guards - precisely so a stray could be identified
- * later. Nothing ever read those tags. This does.
+ * later. This class is what reads those tags.
  *
  * <p>A tagged entity is removed only when no running event and no live boss claims its id, so a
  * mob that belongs to something happening right now is never touched. On enable that check is
@@ -124,7 +125,7 @@ public final class StraySweeper implements Listener {
         }
     }
 
-    // ------------------------------------------------------------------ guts
+    // --------------------------------------------------------------- helpers
 
     private boolean tagged(Entity entity) {
         PersistentDataContainer data = entity.getPersistentDataContainer();

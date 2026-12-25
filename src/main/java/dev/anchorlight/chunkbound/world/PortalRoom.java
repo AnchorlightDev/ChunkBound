@@ -18,16 +18,16 @@ import java.util.List;
  * owns the choice between the two. Player-supplied eyes of ender light it exactly as vanilla,
  * which keeps the dragon on the table as the closing objective.
  *
- * <p>Ported from RuinRun with one change: the centre is a parameter rather than read from config
- * inside each method. RuinRun reads {@code portal_room.x/y/z} in {@code place}, in
- * {@code eyesPlaced} and in {@code validateAndLog}, which is fine while the coordinate is always
- * the configured one - and wrong the moment the portal might instead be a real stronghold
- * somewhere else. Passing it in makes it impossible for two callers to disagree about where the
- * portal is.
+ * <p>The centre is a parameter of every method rather than being read from config inside each one,
+ * because the room is not always at the configured coordinate. {@code PortalDecision} holds the one
+ * real location and passes it in, so two methods cannot disagree about where the portal is.
  */
 public final class PortalRoom {
 
-    /** Frame offsets from the portal centre, and the direction each one must face. */
+    /**
+     * The twelve frame positions as {x, z} offsets from the portal centre. {@link #facingFor} works
+     * out which way each one faces.
+     */
     private static final int[][] FRAME_OFFSETS = {
             {-1, -2}, {0, -2}, {1, -2},
             {-1, 2}, {0, 2}, {1, 2},

@@ -17,12 +17,14 @@ import java.util.concurrent.ThreadLocalRandom;
  * Schedules world events on a config-weighted roll.
  *
  * <p>None of them are dragon- or gate-dependent: an event that only fires during a boss fight is
- * an event most of the server never sees. What they <em>do</em> respect is a live stage two -
- * dropping a mob wave on top of a gate boss makes the one fight that gates progression
- * unreadable, so events stand down while stage two is running.
+ * an event most of the server never sees. What they <em>do</em> respect is a live stage two (the
+ * boss, challenge or shard that finishes a tier) - dropping a mob wave on top of a gate boss makes
+ * the one fight that gates progression unreadable, so scheduled events stand down while stage two
+ * is running.
  *
  * <p>Only one event runs at a time. Two overlapping world events are indistinguishable from a bug
- * from the player's side, and two that both force the time of day would fight each other.
+ * from the player's side, and two that both force the time of day would fight each other. The one
+ * exception is a supply drop bought from the shop - see {@link #triggerSupplyDropAt}.
  *
  * <p>Intervals are stretched by the clock's {@code intervalScale}, so a frequency tuned for a
  * weekend does not become relentless over three weeks.
@@ -167,12 +169,14 @@ public final class WorldEventManager {
      * Fires a named event.
      *
      * @param source who asked for it, or null when it was scheduled
-     * @return false when the id is unknown or the event refused to start
+     * @return false when the id is unknown, another event is running, or {@link WorldEvent#start}
+     *         returned false
      */
     public boolean trigger(String id, String source) {
         return trigger(id, source, null);
     }
 
+    /** As {@link #trigger(String, String)}, at a chosen place, or null to let the event choose. */
     public boolean trigger(String id, String source, Location where) {
         if (id == null) {
             return false;
@@ -232,7 +236,12 @@ public final class WorldEventManager {
         return reflection;
     }
 
-    /** A supply drop at a specific place, for a shop purchase. */
+    /**
+     * A supply drop at a specific place, for a shop purchase.
+     *
+     * <p>Starts the event directly rather than through {@link #trigger(String, String)}, so it can
+     * run alongside another event and does not become the active one.
+     */
     public boolean triggerSupplyDropAt(Location where, String source) {
         return supplyDrop.dropAt(where, source);
     }

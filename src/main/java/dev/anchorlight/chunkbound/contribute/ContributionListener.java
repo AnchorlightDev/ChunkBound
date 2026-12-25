@@ -20,9 +20,9 @@ import org.bukkit.inventory.EquipmentSlot;
  * path, but a block people can walk up to is what makes contributing feel like part of the world
  * rather than part of the UI.
  *
- * <p>The post is a single persisted location set by staff, not "any barrel". Making every
- * container of a type into a turn-in point means somebody's storage barrel silently eats their
- * cobblestone.
+ * <p>The post is a single persisted location, not "any barrel". The hub places it and staff can
+ * move it with {@code /chunkbound post set}. Making every container of a type into a turn-in point
+ * means somebody's storage barrel silently eats their cobblestone.
  */
 public final class ContributionListener implements Listener {
 
@@ -70,7 +70,7 @@ public final class ContributionListener implements Listener {
     }
 
     /**
-     * Stops the post being broken by anyone but staff.
+     * Stops the post and the hub platform being broken by anyone but staff.
      *
      * <p>A turn-in point that a player can accidentally mine is a turn-in point that will be
      * accidentally mined, most likely during the one tier where it matters.

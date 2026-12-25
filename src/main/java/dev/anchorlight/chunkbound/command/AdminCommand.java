@@ -415,6 +415,9 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
 
     private final class Post implements SubCommand {
 
+        /** How far away, in blocks, a staff member can be from the block they are looking at. */
+        private static final int LOOK_DISTANCE = 6;
+
         @Override
         public String getName() {
             return "post";
@@ -444,7 +447,7 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                         send(sender, "<red>Only a player can set the post - stand on the block.");
                         return;
                     }
-                    var block = player.getTargetBlockExact(6);
+                    var block = player.getTargetBlockExact(LOOK_DISTANCE);
                     if (block == null) {
                         send(sender, "<red>Look at the block you want to use as the post.");
                         return;
@@ -718,10 +721,9 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
     /**
      * The border, on its own.
      *
-     * <p>Before this existed the only way to repair a border that had never been applied was
+     * <p>This lets staff repair a border that is the wrong size mid-event. The only other way is
      * {@code /chunkbound reset confirm}, which also wipes points, contributions, the shop and the
-     * ladder. That is an absurd price for a ring that is the wrong size, and mid-event it is not a
-     * price anyone can pay at all.
+     * ladder.
      */
     private final class BorderCommand implements SubCommand {
 

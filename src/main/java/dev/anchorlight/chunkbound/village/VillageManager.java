@@ -3,6 +3,7 @@ package dev.anchorlight.chunkbound.village;
 import dev.anchorlight.chunkbound.ChunkBoundPlugin;
 import dev.anchorlight.chunkbound.crate.CrateManager;
 import dev.anchorlight.chunkbound.world.StructureGuarantee;
+import dev.anchorlight.stonelib.message.MiniMessages;
 import dev.anchorlight.stonelib.sound.Sounds;
 import dev.anchorlight.stonelib.world.Terrain;
 import dev.anchorlight.stonelib.yaml.YamlStore;
@@ -28,20 +29,17 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Villages, and the quests in them.
  *
  * <h2>Adopted, not built</h2>
  *
- * <p>RuinRun builds its villages from scratch, and has to: a superflat map is empty, so if the
- * plugin does not construct a destination there is no destination. ChunkBound runs on a normal
- * world where villages generate on their own, so building more would put a village inside a
- * village. Instead this <em>finds</em> the ones already there, gives them a name and a questgiver,
- * and leaves the buildings alone.
+ * <p>ChunkBound runs on a normal world where villages generate on their own, so building more could
+ * put a village inside a village. Instead this <em>finds</em> the ones already there, gives them a
+ * name and a questgiver, and leaves the buildings alone.
  *
- * <p>That inversion is what makes villages the reward for expanding. A tier opening does not just
+ * <p>That is what makes villages the reward for expanding. A tier opening does not just
  * widen the ring - it brings real villages into reach, each arriving with something to do. Nothing
  * is discovered outside the border, so the content genuinely unlocks with the border rather than
  * merely being revealed.
@@ -196,6 +194,9 @@ public final class VillageManager {
      * <p>Called when a tier opens, which is exactly when new ground becomes reachable. The
      * structure lookup can generate chunks, so it is not on a timer.
      *
+     * <p>The lookup returns one result per village type (plains, desert and so on): the one nearest
+     * the hub.
+     *
      * @return how many were newly adopted
      */
     public int discoverInsideBorder() {
@@ -296,7 +297,7 @@ public final class VillageManager {
      *
      * <p>Deliberately lazy: it runs when a player is actually near the village, because a villager
      * only exists once its chunk is loaded. Adopting a village from a structure lookup does not
-     * load it, so claiming eagerly would find nobody and mark the village as giverless forever.
+     * load it, so trying to claim one at that point would find nobody.
      */
     public Villager ensureQuestgiver(Village village) {
         if (village == null) {
@@ -324,7 +325,7 @@ public final class VillageManager {
             return null;
         }
         best.getPersistentDataContainer().set(giverKey, PersistentDataType.STRING, village.id());
-        best.customName(dev.anchorlight.stonelib.message.MiniMessages.parse(
+        best.customName(MiniMessages.parse(
                 plugin.messages().raw("village.questgiver_name"),
                 "person", village.questgiverName(), "village", village.name()));
         best.setCustomNameVisible(true);
@@ -659,7 +660,7 @@ public final class VillageManager {
         return out.toString();
     }
 
-    /** Staff reset. */
+    /** Staff reset: forgets every village and quest, in memory and on disk. */
     public void reset() {
         villages.clear();
         quests.clear();

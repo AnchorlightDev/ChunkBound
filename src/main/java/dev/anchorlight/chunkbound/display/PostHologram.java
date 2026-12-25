@@ -4,7 +4,6 @@ import dev.anchorlight.chunkbound.ChunkBoundPlugin;
 import dev.anchorlight.chunkbound.challenge.ChallengeDefs;
 import dev.anchorlight.chunkbound.tier.GateState;
 import dev.anchorlight.chunkbound.tier.Requirement;
-import dev.anchorlight.chunkbound.contribute.ContributionPost;
 import dev.anchorlight.chunkbound.tier.Tier;
 import dev.anchorlight.stonelib.hologram.HologramService;
 import dev.anchorlight.stonelib.message.MiniMessages;
@@ -32,11 +31,10 @@ import java.util.UUID;
 /**
  * A floating sign over the contribution post: the tier, what is wanted, and the item to bring.
  *
- * <p>Exists because nothing in the event answered "what am I supposed to be doing" for anyone who
- * was not online when it was announced. The sidebar had room for a state and printed
- * {@code "challenge running"} - true, and useless. The broadcast that said which challenge went to
- * chat once and scrolled away. A player logging in an hour later had no way to find out at all,
- * and in practice asked in Discord.
+ * <p>Exists to answer "what am I supposed to be doing" for anyone who was not online when it was
+ * announced. The sidebar only has room for a short state and a name, and the broadcast goes to chat
+ * once and scrolls away, so a player logging in an hour later needs somewhere that spells the task
+ * out.
  *
  * <p>The post is the right place for it because it is where everyone already goes. It is the one
  * block the whole tier pipeline runs through, so a player standing at it wanting to know what to
@@ -60,6 +58,12 @@ public final class PostHologram {
 
     /** Fixed, so a restart reclaims the previous hologram instead of orphaning it. */
     private static final UUID ID = UUID.nameUUIDFromBytes("chunkbound:post-hologram".getBytes());
+
+    /** Size of the floating item, where 1.0 is a full-size item. */
+    private static final float ITEM_SCALE = 0.6f;
+
+    /** How far from the post, in blocks, to look for a leftover floating item. */
+    private static final double ITEM_SEARCH_RADIUS = 6;
 
     private final ChunkBoundPlugin plugin;
     private final HologramService holograms;
@@ -145,7 +149,7 @@ public final class PostHologram {
             display.setTransformation(new Transformation(
                     new Vector3f(0, 0, 0),
                     new AxisAngle4f(0, 0, 0, 1),
-                    new Vector3f(0.6f, 0.6f, 0.6f),
+                    new Vector3f(ITEM_SCALE, ITEM_SCALE, ITEM_SCALE),
                     new AxisAngle4f(0, 0, 0, 1)));
             display.getPersistentDataContainer().set(key(plugin), PersistentDataType.STRING, TAG);
         });
@@ -165,14 +169,15 @@ public final class PostHologram {
         removeItemDisplays();
     }
 
-    /** Removes the item half wherever it is, including one this process did not spawn. */
+    /** Removes any floating item near the current post, including one this process did not spawn. */
     private void removeItemDisplays() {
         Location post = plugin.contributionPost().post();
         if (post == null || post.getWorld() == null) {
             return;
         }
         NamespacedKey key = key(plugin);
-        for (Entity entity : post.getWorld().getNearbyEntities(post, 6, 6, 6)) {
+        for (Entity entity : post.getWorld().getNearbyEntities(post,
+                ITEM_SEARCH_RADIUS, ITEM_SEARCH_RADIUS, ITEM_SEARCH_RADIUS)) {
             if (entity instanceof ItemDisplay
                     && entity.getPersistentDataContainer().has(key, PersistentDataType.STRING)) {
                 entity.remove();
@@ -211,7 +216,7 @@ public final class PostHologram {
         return lines;
     }
 
-    /** Stage one: what is still wanted, biggest need first. */
+    /** Stage one: the materials not yet finished, in the order {@code tiers.yml} lists them. */
     private void fillingLines(List<Component> lines) {
         lines.add(MiniMessages.parse(raw("hologram.bring")));
         List<Requirement.Need> needs = plugin.contributions().outstandingNeeds();
@@ -236,10 +241,10 @@ public final class PostHologram {
     }
 
     /**
-     * Stage two, challenge variant - the case this was built for.
+     * Stage two, challenge variant - the case where players most need telling what to do.
      *
-     * <p>Name and description both, because the name alone is a riddle. "First Footing" tells a
-     * player nothing; "everyone online wearing a full set of iron" tells them what to do.
+     * <p>Name and description both, because the name alone is a riddle. "Everyone in Iron" is only
+     * a hint; "every player online at once, in a full set of iron" is an instruction.
      */
     private void challengeLines(List<Component> lines, Tier tier) {
         String id = tier.stageTwoReference();
@@ -341,12 +346,12 @@ public final class PostHologram {
         return material == null ? Material.AMETHYST_SHARD : material;
     }
 
+    /** The icon configured at a {@code config.yml} path, or {@code fallback} if that is not valid. */
     private Material fallbackIcon(String configPath, Material fallback) {
         String configured = plugin.configs().main().getString(configPath);
         Material material = configured == null ? null : Material.matchMaterial(configured);
         return material == null ? fallback : material;
     }
-
 
     /**
      * Swept on startup, for anything a crash left behind before this process existed.

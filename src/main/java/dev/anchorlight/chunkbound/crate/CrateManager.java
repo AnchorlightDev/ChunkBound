@@ -97,8 +97,8 @@ public final class CrateManager {
     /**
      * Opens a crate the shop has already charged for.
      *
-     * <p>The shop takes the price before it delivers, so going through {@link #purchaseAndOpen}
-     * from there charged the buyer twice.
+     * <p>The shop takes the price before it delivers, so calling {@link #purchaseAndOpen} from there
+     * would charge the buyer twice.
      */
     public boolean openPaid(Player player, String tierId) {
         Tier tier = knownTier(player, tierId);
@@ -142,9 +142,8 @@ public final class CrateManager {
      * The separate shard roll.
      *
      * <p>The configured chance is multiplied while the shard valve is tripped, so a stalled shard
-     * tier loosens rather than staying stuck. Clamped to 1.0 - a multiplier large enough to
-     * overflow the probability would otherwise make every crate a shard, which would cheapen the
-     * item the valve is trying to keep meaningful.
+     * tier loosens rather than staying stuck. Clamped to 1.0 only to keep it a valid probability: a
+     * multiplier large enough to reach 1.0 does make every crate drop a shard, so keep it modest.
      */
     private void rollShard(Player player, Tier tier) {
         if (tier.shardChance() <= 0) {
@@ -162,7 +161,7 @@ public final class CrateManager {
                 .getString("shard.found_sound", "block.amethyst_block.resonate"), 0.8f, 1.2f);
     }
 
-    /** Drops overflow at the feet rather than silently eating it. */
+    /** Adds an item to the inventory, dropping whatever does not fit at the player's feet. */
     public static void give(Player player, ItemStack item) {
         Map<Integer, ItemStack> leftover = player.getInventory().addItem(item);
         if (leftover.isEmpty() || player.getWorld() == null) {

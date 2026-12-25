@@ -31,11 +31,14 @@ import java.util.UUID;
  * radius-scoped because the tier is a server-wide effort, unlike a boss fight.
  *
  * <p>Sidebar lines are backed by teams whose prefixes are updated in place, so a refresh is a
- * handful of string writes rather than a scoreboard rebuild every tick.
+ * handful of string writes rather than a scoreboard rebuild every time.
  */
 public final class DisplayManager {
 
+    /** Sidebar lines created up front. The longest layout in {@link #buildLines} has to fit. */
     private static final int MAX_LINES = 13;
+
+    /** Id of the filling-tier bossbar. */
     private static final String TIER_BAR = "tier_progress";
 
     private final ChunkBoundPlugin plugin;
@@ -53,6 +56,7 @@ public final class DisplayManager {
         return hologram;
     }
 
+    /** Starts the refresh timer. Safe to call again: a config reload uses it to pick up changes. */
     public void start() {
         stop();
         long period = Math.max(10L, plugin.configs().main().getLong("display.refresh_ticks", 40L));
@@ -73,7 +77,7 @@ public final class DisplayManager {
             task.cancel();
             task = null;
         }
-        // Display entities are non-persistent, but a clean shutdown should not rely on that.
+        // Display entities are saved with the world, so a clean shutdown has to remove them.
         hologram.clear();
         for (UUID uuid : new ArrayList<>(boards.keySet())) {
             Player player = Bukkit.getPlayer(uuid);
@@ -152,7 +156,10 @@ public final class DisplayManager {
         }
     }
 
-    /** Distinct invisible entries, one per line, so scores never collide. */
+    /**
+     * A different invisible entry for each line, so scores never collide: a colour code followed by
+     * a reset code, which draws nothing.
+     */
     private static String lineEntry(int index) {
         return "§" + Integer.toHexString(index % 16) + "§r";
     }
@@ -218,12 +225,12 @@ public final class DisplayManager {
             } else {
                 lines.add(MiniMessages.plain(messages.raw("display.stage_two"),
                         "state", state.description()));
-                // The name on its own line. "challenge running" alone is the state and not the
-                // task, which is exactly what sent players to Discord to ask what to do.
-                String named = plugin.gates().stageTwoName(tierIndex);
-                if (!named.isBlank()) {
+                // The name on its own line. "challenge running" alone tells a player the state but
+                // not what they are meant to do about it.
+                String stageTwoName = plugin.gates().stageTwoName(tierIndex);
+                if (!stageTwoName.isBlank()) {
                     lines.add(MiniMessages.plain(messages.raw("display.stage_two_named"),
-                            "reference", named));
+                            "reference", stageTwoName));
                 }
             }
         }
@@ -232,10 +239,10 @@ public final class DisplayManager {
                         plugin.border().collapsing() ? "display.border_closing" : "display.border"),
                 "diameter", Math.round(plugin.border().currentDiameter())));
 
-        var gate = plugin.bosses() == null ? null : plugin.bosses().activeGateBoss();
-        if (gate != null) {
+        var gateBoss = plugin.bosses() == null ? null : plugin.bosses().activeGateBoss();
+        if (gateBoss != null) {
             lines.add(MiniMessages.plain(messages.raw("display.gate_boss"),
-                    "name", gate.definition().plainName()));
+                    "name", gateBoss.definition().plainName()));
         }
         return lines;
     }

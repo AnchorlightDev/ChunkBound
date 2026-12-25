@@ -14,16 +14,21 @@ import java.util.List;
  * <p>Always runs, whatever the phase - it is the thing that notices the event opening, closing, or
  * already being under way. Everything it drives is gated on the phase it reads.
  *
- * <p>Boundaries are fired from observed <em>transitions</em> rather than from scheduled tasks, so
- * a restart mid-event does not replay an announcement and a simulated clock jump fires the right
- * boundaries in the right order.
+ * <p>Phase changes are fired from observed <em>transitions</em> rather than from scheduled tasks, so
+ * a restart mid-event does not replay a phase announcement, and a simulated clock jump fires the
+ * phase it lands in. Phases skipped over by a jump are not announced.
  */
 public final class EndgameManager {
+
+    /** How often the clock is checked. */
+    private static final long POLL_TICKS = 40L;
 
     private final ChunkBoundPlugin plugin;
 
     private EventPhase lastPhase;
     private boolean collapseStarted;
+
+    /** The last countdown mark announced, in seconds before the end, or -1 for none yet. */
     private long lastCountdownAnnounced = -1;
     private BukkitTask task;
 
@@ -34,7 +39,7 @@ public final class EndgameManager {
     public void start() {
         stop();
         lastPhase = plugin.schedule().phase();
-        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40L, 40L);
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, POLL_TICKS, POLL_TICKS);
     }
 
     public void stop() {
@@ -102,9 +107,9 @@ public final class EndgameManager {
     /**
      * The countdown.
      *
-     * <p>Announced at configured marks rather than every tick, and each mark only once, so a
-     * 40-tick poll does not repeat the same line three times. Only the latest mark passed is ever
-     * announced, so a restart in the last hour does not read out all the earlier ones in a row.
+     * <p>Announced at configured marks rather than on every poll, and each mark only once. Only the
+     * latest mark passed is ever announced, so a restart in the last hour does not read out all the
+     * earlier ones in a row.
      */
     private void announceCountdown() {
         long remaining = plugin.schedule().remaining().toSeconds();
@@ -146,10 +151,11 @@ public final class EndgameManager {
     }
 
     /**
-     * Resets the once-only latches, for a staff reset or a schedule simulation rewind.
+     * Resets the once-only latches, for a staff reset, a config reload or a schedule simulation.
      *
-     * <p>Leaves the last observed phase alone. Overwriting it hides the change from the next tick,
-     * so an event opened by moving its start time and reloading never started its ladder.
+     * <p>Leaves the last observed phase alone. Overwriting it would hide the change from the next
+     * tick, so an event opened by moving its start time and reloading would never start its
+     * ladder.
      */
     public void resetLatches() {
         collapseStarted = false;

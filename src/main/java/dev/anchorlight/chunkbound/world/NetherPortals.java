@@ -13,24 +13,28 @@ import java.util.List;
 /**
  * Where the overworld's lit Nether portals are.
  *
- * <p>Nothing in Minecraft will tell you this. There is no index of portals, and finding one means
- * reading blocks - which is fine for a chunk and hopeless for a border, since scanning every column
- * inside a 512-wide ring is thousands of chunks of work for a question asked once.
+ * <p>The Bukkit API has no way to ask for this. Finding a portal means reading blocks - which is
+ * fine for one chunk and hopeless for a whole border, since a ring 512 blocks wide already covers
+ * about a thousand chunks.
  *
- * <p>So they are recorded as they are lit. {@code PortalCreateEvent} already fires for the Nether
- * dimension gate, and that same event carries the blocks, so remembering one of them costs nothing.
+ * <p>So they are recorded as they are lit. The challenge listener already handles
+ * {@code PortalCreateEvent} to notice the Nether being reached, and that event carries the blocks,
+ * so remembering one of them costs nothing.
  *
  * <p><strong>Recorded, then verified.</strong> A remembered location is a guess about the past: the
- * portal may have been broken, obsidian mined, or the whole thing buried by a meteor. Every read
- * checks the block is still a portal and drops it if not, so the list cannot grow stale and no
- * caller has to think about it.
+ * portal may have been broken since. {@link #usable} checks the block is still a portal and drops
+ * the record if not, so no caller has to think about it.
  *
- * <p>The limitation worth knowing: a portal lit <em>before</em> this existed is invisible here,
- * because there was no event to catch. It becomes known again the next time somebody relights it.
+ * <p>The limitation worth knowing: a portal lit before the plugin was installed, or outside the
+ * event window, is invisible here, because nothing recorded it. It becomes known the next time
+ * somebody relights it.
  */
 public final class NetherPortals {
 
     private static final String KEY = "nether_portals";
+
+    /** Portal blocks closer together than this, in blocks, are treated as the same portal. */
+    private static final double SAME_PORTAL_DISTANCE = 8;
 
     private final ChunkBoundPlugin plugin;
     private final YamlStore store;
@@ -64,12 +68,10 @@ public final class NetherPortals {
     }
 
     /*
-     * Written here rather than with StoneLib's LocationCodec, which lives in the `storage` module.
-     * That module is deliberately shaded OUT of this plugin - it is the database path, and
-     * dropping it is what makes "no database, nothing leaves this world" true of the artifact
-     * rather than only of the code that calls into it. Reaching into it for a four-field string
-     * codec is exactly the accident the pom warns about: it would bring the SQLite and MySQL
-     * drivers back with it.
+     * Written here rather than with StoneLib's LocationCodec, which lives in its `storage` package.
+     * That package is the database code, and pom.xml deliberately leaves it out of the built jar,
+     * so using LocationCodec would compile and then fail on the server with a
+     * NoClassDefFoundError.
      *
      * Block precision on purpose. A portal is a block, and storing the fractional position of
      * whichever of its blocks the event happened to hand back would make two records of the same
@@ -92,8 +94,8 @@ public final class NetherPortals {
         }
         World world = Bukkit.getWorld(parts[0]);
         if (world == null) {
-            // Not malformed - a world that is not loaded yet, or has been renamed. Dropping the
-            // record silently would lose a portal that is still standing.
+            // Not malformed: the world is not loaded yet, or has been renamed. The portal may
+            // still be standing, so say that its record is being skipped.
             plugin.getLogger().warning("Nether portal record is in unknown world '" + parts[0]
                     + "' - ignored this boot.");
             return null;
@@ -120,8 +122,9 @@ public final class NetherPortals {
         Location block = location.getBlock().getLocation();
         for (Location known : portals) {
             if (known.getWorld() != null && known.getWorld().equals(block.getWorld())
-                    && known.distanceSquared(block) < 64) {
-                return; // Same portal, another of its blocks.
+                    && known.distanceSquared(block)
+                    < SAME_PORTAL_DISTANCE * SAME_PORTAL_DISTANCE) {
+                return;
             }
         }
         portals.add(block);
@@ -168,11 +171,12 @@ public final class NetherPortals {
         return out;
     }
 
-    /** How many portals are on record, standing or not. For the status command. */
+    /** How many portals are on record, standing or not. */
     public int knownCount() {
         return portals.size();
     }
 
+    /** Staff reset: forgets every recorded portal. */
     public void reset() {
         portals.clear();
         save();

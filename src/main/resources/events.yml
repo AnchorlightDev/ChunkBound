@@ -103,18 +103,17 @@ supply_drop:
 # ---------------------------------------------------------------------
 # METEOR
 #
-# The crater is deliberately SMALL and refuses to break bedrock,
-# portals, containers or liquid. It also will not land on a frozen
-# lake: ice is solid, so it passes a standable check, and the impact
-# then removes the ice sheet, stops at the protected water underneath
-# and leaves a square hole in a lake. On a disposable flat map a crater
-# costs nothing; here the terrain inside the ring is the resource
-# supply for the next tier and people have probably built on it. The
-# reward is the ore it drops, not the hole.
-# What makes it READ as a meteor is not the hole - the first version
-# was a radius-3 pit two blocks deep and players called it a pit. It is
-# the rim, the scorched floor, the fire and the debris outside the lip.
-# Turn `rim_height` down to 0 and it goes back to looking dug.
+# The crater is deliberately SMALL and refuses to break bedrock, End
+# portal frames, containers or liquid. It also will not land on a
+# frozen lake: ice is solid, so it passes a standable check, and the
+# impact would then remove the ice sheet, stop at the protected water
+# underneath and leave a square hole in a lake. The terrain inside the
+# ring is the resource supply for the next tier, and people have
+# probably built on it. The reward is the ore it drops, not the hole.
+#
+# What makes it READ as a meteor is not the hole, which on its own just
+# looks like a pit. It is the rim, the scorched floor, the fire and the
+# debris outside the lip. With `rim_height` at 0 it looks dug.
 meteor:
   min_distance_from_hub: 32.0
   placement_attempts: 40
@@ -156,11 +155,9 @@ meteor:
   impact_sound: "entity.generic.explode"
 
   # The loot goes in a CONTAINER at the bottom of the crater, not loose
-  # on the ground. Loose drops landed in the same bowl this event lights
-  # fires in and burned before anyone reached them - for a whole event
-  # players reported meteors as giving nothing but blackstone and magma,
-  # which was an accurate description of what survived. Must be a
-  # container block; anything else falls back to loose drops and warns.
+  # on the ground. Loose drops land in the same bowl this event lights
+  # fires in, and burn before anyone reaches them. Must be a container
+  # block; anything else falls back to loose drops and warns.
   payload_material: BARREL
   loot:
     - { material: IRON_INGOT, min: 4, max: 10, weight: 20 }
@@ -229,9 +226,8 @@ nether_breach:
 # FOG
 #
 # Darkness on everyone, night forced, and the hostiles that are ALREADY
-# out there start hunting. It spawns nothing - which is why it reads so
-# differently on a normal world than on a superflat one. There is
-# genuinely something in the dark, and it was already there.
+# out there start hunting. It spawns nothing: there is genuinely
+# something in the dark, and it was already there.
 #
 # Deliberately short and HARD-CAPPED at 600s in code. Mobs you cannot
 # see wipe people fast.
@@ -253,10 +249,10 @@ fog:
 # pouring out of the base. Breaking the spawner at the top ends it and
 # collapses the tower.
 #
-# NORMAL-WORLD NOTE: every block is recorded as it is placed, and the
-# collapse restores exactly those and nothing else. RuinRun clears a
-# cuboid, which is right on a flat plain and would take the hillside
-# and any nearby player builds here.
+# Every block is recorded as it is placed, and the collapse restores
+# exactly those and nothing else. Clearing a whole box around the tower
+# would be simpler, but would take the hillside and any nearby player
+# builds with it.
 #
 # The defences are vanilla: Flame bows pressure the climb, Punch bows
 # turn every hit into a fall. That is the mechanic the tower is built
@@ -313,9 +309,9 @@ reflection:
   # the thing gone in the first second; in the dark it is a shape
   # moving toward you that looks like a player.
   #
-  # Only the people who HAVE a reflection are blinded - someone in the
-  # Nether is not part of this, and the night is forced on the
-  # overworld only.
+  # Only people in the Overworld who HAVE a reflection are blinded, and
+  # the night is forced on the Overworld only. Someone in the Nether can
+  # still be hunted, but without the dark.
   #
   # This is the same mechanic as the fog event, deliberately. Fog is
   # about the hostiles already out there becoming a threat; this is one

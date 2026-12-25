@@ -15,13 +15,12 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Individual points: the personal progression running alongside the shared bar.
  *
- * <p>Flat file only. Nothing here outlives the event, and there is deliberately no database and no
- * path back to the main survival server.
+ * <p>Flat file only. Points are meant for one event, so there is deliberately no database and
+ * nothing that carries them to another server.
  *
- * <p>Points matter more in ChunkBound than they do in RuinRun, because the community bar is the
- * headline and a grind tier could otherwise leave individual progression dead for an hour at a
- * time. Contributing pays a small amount per unit for exactly that reason - see
- * {@code contribute.points_per_unit}.
+ * <p>The shared bar is the headline, so a long gathering tier could leave a player with nothing of
+ * their own to show for an hour. Contributing pays a small amount per unit for exactly that reason:
+ * see {@code contribute.points_per_unit} in {@code tiers.yml}.
  */
 public final class PointsManager {
 

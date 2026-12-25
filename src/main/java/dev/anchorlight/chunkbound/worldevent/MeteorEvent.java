@@ -23,8 +23,7 @@ import java.util.Random;
 /**
  * A meteor: a telegraphed strike that leaves a scorched crater with ore in it.
  *
- * <p>The other event reworked for normal terrain. Three problems had to be solved that a superflat
- * map does not have.
+ * <p>Dropping one on generated terrain, in a world people have built in, raises three problems.
  *
  * <p><strong>Where it lands.</strong> Resolved through {@code Terrain}, plus a check of this
  * event's own. {@code Terrain.standable} asks whether a <em>player</em> could stand somewhere, and
@@ -51,6 +50,9 @@ import java.util.Random;
 public final class MeteorEvent extends WorldEvent {
 
     private static final Random RANDOM = new Random();
+
+    /** How far debris is thrown, as a multiple of the crater radius. */
+    private static final double EJECTA_REACH = 2.5;
 
     public MeteorEvent(ChunkBoundPlugin plugin) {
         super(plugin, "meteor");
@@ -95,16 +97,16 @@ public final class MeteorEvent extends WorldEvent {
         }
         int depth = Math.max(1, config().getInt("crater_depth", 3));
         double minFromHub = config().getDouble("min_distance_from_hub", 32.0);
-        // Reach, not radius: the ejecta throws debris two and a half times the crater radius, and
-        // that is what would land on the hub.
-        double footprint = Math.max(1, config().getInt("crater_radius", 5)) * 2.5;
+        // Reach, not radius: the debris goes well past the crater, and that is what would land on
+        // the hub.
+        double footprint = Math.max(1, config().getInt("crater_radius", 5)) * EJECTA_REACH;
         if (where == null && !borderHasRoomFor(minFromHub, footprint)) {
             declineForSpace(minFromHub, footprint);
             return;
         }
         Location target = where != null ? nudgeOffThinGround(where, depth)
                 : Terrain.randomInsideBorder(world,
-                        config().getDouble("min_distance_from_hub", 32.0),
+                        minFromHub,
                         config().getInt("placement_attempts", 40),
                         candidate -> solidEnough(candidate, depth));
         if (target == null) {
@@ -122,9 +124,9 @@ public final class MeteorEvent extends WorldEvent {
         // have built in is a grief with extra steps.
         for (int i = 0; i < warningSeconds; i++) {
             track(Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                World w = target.getWorld();
-                if (w != null) {
-                    w.spawnParticle(Particle.FLAME, target.clone().add(0, 1, 0),
+                World targetWorld = target.getWorld();
+                if (targetWorld != null) {
+                    targetWorld.spawnParticle(Particle.FLAME, target.clone().add(0, 1, 0),
                             40, 1.5, 0.5, 1.5, 0.01);
                 }
             }, i * 20L));
@@ -137,11 +139,11 @@ public final class MeteorEvent extends WorldEvent {
     }
 
     /**
-     * Steps a staff-chosen impact point off ice or water onto real ground nearby.
+     * Steps a requested impact point off ice or water onto real ground nearby.
      *
-     * <p>{@code /chunkbound event meteor} fires at whoever ran it, and somebody standing on a
-     * frozen lake to watch would otherwise get the pit-in-the-ice result. Their intent was "put it
-     * near me", so this keeps that and only moves it as far as it has to.
+     * <p>Only used when the caller passed a location. A point on a frozen lake would otherwise get
+     * the pit-in-the-ice result. The caller's intent was "put it near here", so this keeps that and
+     * only moves it as far as it has to.
      */
     private Location nudgeOffThinGround(Location where, int depth) {
         if (solidEnough(where, depth)) {
@@ -246,9 +248,9 @@ public final class MeteorEvent extends WorldEvent {
     /**
      * The hole itself: a round bowl, deepest at the centre and feathering out to nothing.
      *
-     * <p>The old version tested {@code x*x + y*y + z*z <= r*r}, which is a sphere clipped by the
-     * ground - at a radius of 3 that is a straight-sided pit two blocks deep, and it reads as an
-     * abandoned dig. Depth falling off with the square of the distance gives a dish, which is the
+     * <p>The simpler test, {@code x*x + y*y + z*z <= r*r}, gives a sphere clipped by the ground - at
+     * a radius of 3 that is a straight-sided pit two blocks deep, and it reads as an abandoned dig.
+     * Depth falling off with the square of the distance gives a dish, which is the
      * shape an impact actually leaves.
      *
      * @return how many blocks were removed
@@ -443,7 +445,10 @@ public final class MeteorEvent extends WorldEvent {
         return null;
     }
 
-    /** A few fires still burning in the bowl. They go out on their own; that is fine. */
+    /**
+     * A few fires still burning in the bowl. Most go out on their own and that is fine; one that
+     * lands on a magma block keeps burning, as magma does in vanilla.
+     */
     private void lightFires(World world, Location target, int radius) {
         int fires = Math.max(0, config().getInt("fires", 5));
         for (int i = 0; i < fires; i++) {
@@ -484,7 +489,7 @@ public final class MeteorEvent extends WorldEvent {
     /** Debris thrown clear of the rim, so the mark is wider than the hole. */
     private void scatterEjecta(World world, Location target, int radius, LootTable scorch) {
         int count = Math.max(0, config().getInt("ejecta_count", 14));
-        double reach = radius * 2.5;
+        double reach = radius * EJECTA_REACH;
         for (int i = 0; i < count; i++) {
             double angle = RANDOM.nextDouble() * Math.PI * 2;
             double distance = radius + RANDOM.nextDouble() * (reach - radius);
@@ -507,9 +512,11 @@ public final class MeteorEvent extends WorldEvent {
      * The mix the crater is built from. A single material for the whole scar looks like a texture
      * swap; a weighted mix looks like the ground got cooked.
      *
-     * <p>StoneLib's {@link LootTable}, which is already a weighted table over materials and is
-     * already used two lines away for the crater's drops. Writing a second weighted picker here
-     * would have meant two different config shapes for the same idea inside one event block.
+     * <p>StoneLib's {@link LootTable} is already a weighted table over materials, and the payload's
+     * loot uses it too. A second weighted picker here would have meant two different config shapes
+     * for the same idea inside one event block.
+     *
+     * @return the mix, or null when none of the configured materials are usable
      */
     private LootTable scorchMaterials() {
         LootTable table = LootTable.fromSection(config(), "scorch", plugin.getLogger());

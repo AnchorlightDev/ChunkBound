@@ -9,15 +9,14 @@ import org.bukkit.World;
  * Whether a piece of the world is ground you can build an event on.
  *
  * <p>This is deliberately a different question from {@link Terrain#standable(Location)}, which asks
- * whether a <em>player</em> could stand somewhere. Both of the siting bugs that reached a live test
- * event came from treating those two questions as the same one:
+ * whether a <em>player</em> could stand somewhere. Treating the two as the same question goes wrong
+ * in ways that are easy to miss until an event is running:
  *
  * <ul>
- *   <li>A meteor landed on a frozen lake. Ice is solid, so it is standable - but the crater removed
- *       the ice sheet, stopped at the protected water beneath and left a square hole in a lake.</li>
- *   <li>A hub was placed on the surface of an ocean, because the search for standable ground gave
- *       up after 24 blocks and the fallback used the spawn column regardless. A one-chunk border
- *       centred on open water is not a hard start, it is an unplayable one.</li>
+ *   <li>A meteor lands on a frozen lake. Ice is solid, so it is standable - but the crater removes
+ *       the ice, stops at the water beneath and leaves a square hole in a lake.</li>
+ *   <li>A hub is placed on a one-block rock in the ocean. The rock is standable, but a one-chunk
+ *       border centred on open water is not a hard start, it is an unplayable one.</li>
  * </ul>
  *
  * <p>So: standable answers "can I stand here", and this answers "is there something under me that
@@ -33,8 +32,8 @@ public final class Ground {
      *
      * <p>Note what is excluded and why. Ice and packed ice are solid and pass every generic test,
      * and what is underneath them is water. Powder snow looks like ground and is not. A snow
-     * <em>layer</em> is the top of the column on a snowy map and is one pixel of nothing, while a
-     * snow <em>block</em> is a metre of packed snow with real ground under it and is fine.
+     * <em>layer</em> is only a thin cover over the real ground, so it does not count either, while
+     * a snow <em>block</em> is a full block and is fine.
      */
     public static boolean solid(Material material) {
         if (material == null || material.isAir() || !material.isSolid()) {
@@ -61,12 +60,12 @@ public final class Ground {
     }
 
     /**
-     * What fraction of a square area around {@code centre} is solid ground.
+     * What fraction of a square area centred on {@code x, z} is solid ground.
      *
      * <p>A single standable column is not enough to site anything on: a one-block rock in an ocean
      * passes that test, and a border drawn around it is the same softlock as the water it sticks
      * out of. Sampled on a stride rather than block by block, because this runs over a wide search
-     * and every column touched loads a chunk.
+     * and touching a column loads its chunk.
      *
      * @param half   half the width of the square to sample, in blocks
      * @param stride how far apart to sample; 1 checks every column

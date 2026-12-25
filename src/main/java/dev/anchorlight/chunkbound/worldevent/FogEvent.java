@@ -7,7 +7,6 @@ import org.bukkit.GameRule;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Mob;
 import org.bukkit.entity.Monster;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
@@ -20,9 +19,8 @@ import org.bukkit.potion.PotionEffectType;
  * <p>Mobs you cannot see wipe people fast, so this is deliberately short and hard-capped. The
  * payout is meant to be large enough to justify the risk.
  *
- * <p>Note that this one does not spawn anything. It works on the mobs the world already has, which
- * is why it reads very differently on a normal world than on a superflat one: there is genuinely
- * something out there in the dark, and it was already there.
+ * <p>Note that this one does not spawn anything. It works on the mobs the world already has: there
+ * is genuinely something out there in the dark, and it was already there.
  */
 public final class FogEvent extends WorldEvent {
 
@@ -36,6 +34,7 @@ public final class FogEvent extends WorldEvent {
         super(plugin, "fog");
     }
 
+    /** The configured length, clamped to between 30 seconds and the lower of the two caps. */
     public int durationSeconds() {
         int configured = config().getInt("duration_seconds", 300);
         int cap = Math.min(HARD_CAP_SECONDS, config().getInt("max_duration_seconds", 420));
@@ -69,8 +68,9 @@ public final class FogEvent extends WorldEvent {
         announce("event.fog_start", "seconds", Durations.full(durationSeconds()));
 
         int amplifier = Math.max(0, config().getInt("darkness_amplifier", 0));
-        // A refreshing loop rather than one long effect: a single long Darkness would survive a
-        // death or a bucket of milk, and would outlast the event itself.
+        // A refreshing loop rather than one long effect: a single long Darkness could be shed by
+        // dying or drinking milk, would miss anyone who joined late, and would outlast the event
+        // for anyone who logged out before it ended.
         track(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 if (player.getWorld().equals(world)) {
@@ -109,10 +109,7 @@ public final class FogEvent extends WorldEvent {
         double range = config().getDouble("hunt_range", 48.0);
         double rangeSquared = range * range;
         for (LivingEntity entity : world.getLivingEntities()) {
-            if (!(entity instanceof Monster monster) || !(entity instanceof Mob mob)) {
-                continue;
-            }
-            if (mob.getTarget() != null) {
+            if (!(entity instanceof Monster monster) || monster.getTarget() != null) {
                 continue;
             }
             Player nearest = null;
@@ -128,7 +125,7 @@ public final class FogEvent extends WorldEvent {
                 }
             }
             if (nearest != null) {
-                mob.setTarget(nearest);
+                monster.setTarget(nearest);
             }
         }
     }

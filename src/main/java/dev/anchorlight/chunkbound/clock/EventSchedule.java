@@ -6,6 +6,7 @@ import dev.anchorlight.stonelib.clock.EventWindow;
 import dev.anchorlight.stonelib.time.Durations;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.logging.Logger;
 
@@ -19,11 +20,15 @@ import java.util.logging.Logger;
  * so they live here and are read from config.
  *
  * <p>Fractions stretch with the run; durations before the end do not. The countdown and the border
- * collapse are about the ending specifically, so they stay one hour however long the event runs.
+ * collapse are about the ending specifically, so they keep their configured length (one hour by
+ * default) however long the event runs.
  */
 public final class EventSchedule {
 
-    /** The run length content pacing is tuned against. */
+    /**
+     * The event length the configured world-event intervals are written for. A longer run stretches
+     * them, see {@link #intervalScale()}.
+     */
     private static final Duration REFERENCE = Duration.ofDays(3);
 
     private final ConfigManager configs;
@@ -118,23 +123,23 @@ public final class EventSchedule {
     }
 
     /**
-     * The late-game shop category.
+     * Whether the late-game "frontier" shop category is open.
      *
-     * <p>ChunkBound keeps the <em>conditionally hidden late category</em> from RuinRun and drops
-     * the targeted-griefing shop that sat behind it there. A shop entry that lets one hoarded
-     * balance be spent on another player fights the premise of an event where the entire scoreboard
-     * is one shared bar; a late tier of expensive, limited-stock frontier gear does not.
+     * <p>It sells expensive, limited-stock gear, and on purpose nothing that targets another
+     * player: spending a hoarded balance on griefing someone would fight the premise of an event
+     * where everybody is filling one shared bar.
      */
     public boolean lateShopOpen() {
         return live() && clock.atProgress(lateShopOpensAt());
     }
 
-    /** The countdown window is an absolute duration before the end - one hour, however long the run. */
+    /** How long before the end the countdown starts. Configured in seconds, never under a minute. */
     public Duration countdownBeforeEnd() {
         return Duration.ofSeconds(Math.max(60,
                 configs.main().getLong("endgame.countdown_before_end_seconds", 3600)));
     }
 
+    /** How long before the end the border starts closing in. */
     public Duration collapseBeforeEnd() {
         return Duration.ofSeconds(Math.max(60,
                 configs.border().getLong("endgame.collapse_before_end_seconds", 3600)));
@@ -182,22 +187,23 @@ public final class EventSchedule {
     public String nextBoundary() {
         if (preEvent()) {
             return "event opens in "
-                    + Durations.full(Duration.between(java.time.Instant.now(), clock.start()));
+                    + Durations.full(Duration.between(Instant.now(), clock.start()));
         }
         if (finished()) {
             return "none - the event is closed";
         }
-        double p = progress();
-        double penalty = deathPenaltyStartsAt();
-        double late = lateShopOpensAt();
+        double progress = progress();
+        double penaltyAt = deathPenaltyStartsAt();
+        double lateShopAt = lateShopOpensAt();
 
-        if (p < penalty) {
-            return "death penalty arms at p=" + trim(penalty)
-                    + " (" + Durations.full(clock.untilProgress(penalty)) + ")";
+        // "p" in the staff output is progress through the event, from 0 to 1.
+        if (progress < penaltyAt) {
+            return "death penalty arms at p=" + threeDecimals(penaltyAt)
+                    + " (" + Durations.full(clock.untilProgress(penaltyAt)) + ")";
         }
-        if (p < late) {
-            return "frontier shop opens at p=" + trim(late)
-                    + " (" + Durations.full(clock.untilProgress(late)) + ")";
+        if (progress < lateShopAt) {
+            return "frontier shop opens at p=" + threeDecimals(lateShopAt)
+                    + " (" + Durations.full(clock.untilProgress(lateShopAt)) + ")";
         }
         if (!inEndgame()) {
             Duration until = remaining().minus(countdownBeforeEnd());
@@ -206,7 +212,7 @@ public final class EventSchedule {
         return "event ends in " + remainingShort();
     }
 
-    private static String trim(double value) {
+    private static String threeDecimals(double value) {
         return String.format(Locale.ROOT, "%.3f", value);
     }
 }

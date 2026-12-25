@@ -32,9 +32,8 @@ import java.util.Locale;
  *
  * <p><strong>None of them damage the world, and that property is load-bearing.</strong> The
  * "Unstable Charge" is an explicit radius-damage pass, not a real explosion - there is no
- * block-break path to get wrong. On a border-expansion event this matters more than it did on a
- * disposable superflat map: the terrain inside the ring <em>is</em> the resource supply for the
- * next tier, so a bought explosive that cratered it would not merely be ugly, it would let one
+ * block-break path to get wrong. The terrain inside the border <em>is</em> the resource supply for
+ * the next tier, so a bought explosive that cratered it would not merely be ugly, it would let one
  * hoarded balance damage everybody else's route to the next expansion. If a gadget is added
  * later, keep this property.
  */
@@ -161,6 +160,7 @@ public final class Gadgets {
                 continue;
             }
             Vector away = living.getLocation().toVector().subtract(player.getLocation().toVector());
+            // Standing on the same spot gives no direction to push in, so use the player's facing.
             if (away.lengthSquared() < 0.01) {
                 away = player.getLocation().getDirection().clone();
             }
@@ -253,6 +253,7 @@ public final class Gadgets {
             if (toward.length() > range || toward.lengthSquared() < 0.01) {
                 continue;
             }
+            // 1.0 means looking straight at them, 0 means they are off to the side.
             double dot = toward.normalize().dot(direction);
             if (dot > bestDot) {
                 bestDot = dot;

@@ -15,7 +15,7 @@ config-version: 1
 #
 # READ THIS: below about 48, the vanilla border overlay renders poorly
 # - the warning shader and the ring itself misbehave at very small
-# sizes. RuinRun hard-clamps to 48 for exactly this reason.
+# sizes.
 #
 # ChunkBound does NOT silently clamp, because a one-chunk start that
 # quietly became a three-chunk start would be the plugin lying about
@@ -25,7 +25,9 @@ config-version: 1
 # >>> LOOK AT THIS IN GAME BEFORE THE EVENT. <<<
 # If a 16-diameter border looks broken rather than dramatic, raise
 # minimum_diameter to 48 and raise starting_diameter to match. The
-# warning tells you it MIGHT look wrong, not that it does.
+# warning tells you it MIGHT look wrong, not that it does. The first
+# tier in tiers.yml also opens to 48, so raise that as well or
+# finishing it will not move the border.
 # ---------------------------------------------------------------------
 starting_diameter: 16
 minimum_diameter: 16

@@ -7,10 +7,9 @@ import java.util.List;
 /**
  * Config-shaped challenge definitions. Everything here is loaded from {@code challenges.yml}.
  *
- * <p>Note what is <em>not</em> here: the population-scaling fields. RuinRun repeats
- * {@code scaling / targetPerPlayer / fraction / targetMin / targetMax} on both its goal record and
- * its timed record, and repeats the arithmetic that reads them. Those moved to StoneLib as
- * {@link ScaledTarget.Spec}, so both records now carry one field and share one implementation.
+ * <p>Targets can scale with how many people are playing. Shared goals and timed challenges both need
+ * that, so both carry a single {@link ScaledTarget.Spec} from StoneLib instead of each repeating the
+ * scaling fields. The arithmetic that reads them then exists in one place only.
  */
 public final class ChallengeDefs {
 
@@ -18,8 +17,8 @@ public final class ChallengeDefs {
     }
 
     /**
-     * A solo challenge. Most map onto a vanilla advancement, which means no custom detection
-     * logic; the handful that do not use a {@link CustomTrigger}.
+     * A solo challenge. Where a vanilla advancement already covers it, {@code advancement} names
+     * that and no detection code is needed; otherwise it uses a {@link CustomTrigger}.
      */
     public record Solo(String id, String name, String description, int points,
                        String advancement, CustomTrigger trigger, int triggerAmount) {
@@ -78,7 +77,10 @@ public final class ChallengeDefs {
     }
 
     public enum TimedType {
-        /** Every player who lands a kill with a wooden sword during the window is paid. */
+        /**
+         * A target number of wooden sword kills. It ends the moment the target is met, and pays
+         * the players who had landed a kill by then.
+         */
         KILL_WITH_WOODEN_SWORD,
         /** Paid to everyone online if all online players are at full health and hunger. */
         ALL_FULL_HEALTH_AND_HUNGER,

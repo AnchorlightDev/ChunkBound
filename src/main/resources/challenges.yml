@@ -3,7 +3,8 @@
 #
 # Three kinds:
 #
-#   solo         one player, once. Mostly vanilla advancements.
+#   solo         one player, once. Set off by a vanilla `advancement`
+#                or by one of the plugin's own `trigger` types.
 #   server_wide  a shared bar. Can be a tier's STAGE TWO.
 #   timed        a short window. Can also be a tier's STAGE TWO.
 #
@@ -31,6 +32,8 @@ population_window_minutes: 30
 # person grinding a scaled-down target overnight opens a gate for
 # nobody, and the stage two that follows is meant to be faced by a group.
 min_players_for_server_goals: 2
+# The lowest target an ALL_WEARING_IRON goal can have, however few
+# people are online.
 min_players_for_state_goals: 2
 
 # How often state-shaped goals are polled, and the population sampled.
@@ -108,7 +111,7 @@ server_wide:
 
   # Used as stage two by tier "first_footing". A state goal: the target
   # is however many people are online, so partial progress can never
-  # reach it.
+  # reach it. The `target` below is ignored for this type.
   all_in_iron:
     name: "Everyone in Iron"
     description: "Every player online at once, in a full set of iron."
@@ -157,9 +160,10 @@ server_wide:
 # =====================================================================
 timed:
 
-  # Used as stage two by tier "the_long_walk". Pair it with a blood
-  # moon by firing /chunkbound event trigger blood_moon first, or let
-  # the scheduler do it.
+  # Used as stage two by tier "the_long_walk". Any mob kill counts, so it
+  # works without a blood moon. To have one, run /chunkbound event
+  # trigger blood_moon: the event timer stands down during a stage two
+  # (pause_during_stage_two in events.yml), so it will not start one.
   blood_moon_hunt:
     name: "Blood Moon Hunt"
     description: "Kill mobs before the moon sets."

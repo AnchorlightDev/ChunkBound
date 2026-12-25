@@ -3,21 +3,19 @@ package dev.anchorlight.chunkbound.tier;
 /**
  * Where a tier has got to in the two-stage pipeline.
  *
- * <p>RuinRun's gate has four states - locked, queued, boss live, open - because its stage two is
- * always a boss. Generalising stage two into three variants needs two more: a challenge can be
- * running, and a shard can be awaited. Both are states a tier can sit in for a long time, and both
- * need to be distinguishable in a status report and across a restart, so neither can be folded
- * into a generic "stage two in progress".
+ * <p>Each kind of stage two has its own state rather than sharing a generic "stage two in
+ * progress". A tier can sit in any of them for a long time, and both the status report and a
+ * restart need to know which one it is.
  */
 public enum GateState {
 
-    /** Not this tier's turn yet. An earlier tier is still open. */
+    /** Not this tier's turn yet: an earlier tier has not been finished. */
     LOCKED("locked"),
 
     /** Stage one: taking contributions. */
     FILLING("taking contributions"),
 
-    /** Stage two: the gate boss is out. Killing it opens the border. */
+    /** Stage two: the gate boss is out, or about to spawn. Killing it opens the border. */
     BOSS_LIVE("gate boss is out"),
 
     /** Stage two: a challenge is running. Completing it opens the border. */

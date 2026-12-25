@@ -84,10 +84,10 @@ requirement_multiplier: 1.0
 #     the_threshold         70%      27%    3%
 #     the_unbound           68%      24%    8%
 #
-# That is the 60-70% Overworld backbone the design asks for, reached by
-# easing down from 100% rather than starting there. Nobody is ever
-# forced through a portal: at worst a third of a late tier is Nether
-# work, and the rest of the server can still be useful in the Overworld.
+# The Overworld stays the backbone, easing down from 100% to a little
+# under 70% of the work. Nobody is ever forced through a portal: at
+# worst a third of a late tier is Nether or End work, and the rest of
+# the server can still be useful in the Overworld.
 #
 # IF YOU CHANGE THE GATHER ASSUMPTIONS, change them here in the comment
 # too. A costed curve nobody can re-derive is just guessed numbers with
@@ -166,12 +166,15 @@ milestones:
 # chunks: 16 is one chunk, 48 is 3x3, 80 is 5x5, and so on.
 #
 # Stage two rotates deliberately rather than randomly, so the event has
-# an authored rhythm. The pattern here is boss / challenge / shard,
-# repeating, with a boss on the last tier so the ladder ends on a fight.
+# an authored rhythm. The pattern is boss / challenge / shard twice,
+# then boss / shard / boss, so the ladder ends on a fight.
 #
-# RESOURCE MIX: roughly 60-70% Overworld by units, with the remainder
-# Nether and, late, a small End slice. The Overworld share is the
-# backbone because that is where most players are. Nether and End
+# unlock_hint_progress is a planning note: roughly how far through the
+# event (0 to 1) you expect the tier to open. Nothing acts on it.
+#
+# RESOURCE MIX: mostly Overworld, with the remainder Nether and, late, a
+# small End slice (see DIMENSION SPLIT above). The Overworld share is
+# the backbone because that is where most players are. Nether and End
 # entries are ACCELERANTS - they are dropped automatically from a tier
 # that locks before the server has reached that dimension, so nobody is
 # ever forced through a portal to contribute meaningfully.

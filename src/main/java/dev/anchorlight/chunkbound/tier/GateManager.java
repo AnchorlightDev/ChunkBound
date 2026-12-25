@@ -35,8 +35,8 @@ import java.util.Set;
  *
  * <p>State is persisted because the gate is a hard dependency: if a restart forgot that a tier was
  * awaiting a shard, the event would stop with no way forward but a staff override. On enable the
- * gate fast-forwards silently - it re-establishes whatever stage two was owed and trusts the border
- * already in {@code level.dat} rather than replaying announcements.
+ * gate fast-forwards silently - it re-establishes whatever stage two was owed, and corrects the
+ * border if it does not match the opened tiers, without replaying announcements.
  */
 public final class GateManager {
 
@@ -46,6 +46,8 @@ public final class GateManager {
     private static final String KEY_SHARD_SINCE = "stage_two.shard_awaited_since";
     private static final String KEY_SHARDS_IN = "stage_two.shards_handed_in";
     private static final String KEY_VALVE = "stage_two.valve_tripped";
+
+    private static final long TICKS_PER_SECOND = 20L;
 
     private final ChunkBoundPlugin plugin;
     private final YamlStore store;
@@ -185,7 +187,7 @@ public final class GateManager {
             // Stage two is already running for some tier. Nothing to do until it finishes - except
             // put back whatever a restart dropped.
             if (stageTwoState == GateState.BOSS_LIVE && liveBoss() == null) {
-                respawnGateBoss(silent);
+                respawnGateBoss();
             }
             if (stageTwoState == GateState.CHALLENGE_LIVE) {
                 // The challenge's own progress is persisted, but the binding from that challenge
@@ -261,8 +263,9 @@ public final class GateManager {
         save();
     }
 
-    // ------------------------------------------------------------ stage two:
+    // ------------------------------------------------------- stage two: start
 
+    /** Announces the gate boss, then spawns it after a short delay so the warning lands first. */
     private void startBossStage(Tier tier, boolean silent) {
         stageTwoState = GateState.BOSS_LIVE;
         if (!silent) {
@@ -271,13 +274,14 @@ public final class GateManager {
             Sounds.toAll(plugin.configs().border().getString("gate.warning_sound",
                     "entity.ender_dragon.growl"), 1.0f, 0.6f);
         }
-        long delay = silent ? 20L : Math.max(20L,
-                plugin.configs().border().getLong("gate.boss_delay_seconds", 20) * 20L);
+        long delay = silent ? TICKS_PER_SECOND : Math.max(TICKS_PER_SECOND,
+                plugin.configs().border().getLong("gate.boss_delay_seconds", 20) * TICKS_PER_SECOND);
 
         final int tierIndex = tier.index();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            Tier still = plugin.ladder().at(tierIndex);
-            if (still == null || openedTiers.contains(tierIndex) || gateFightActive()) {
+            // Looked up again because a config reload during the delay can replace the ladder.
+            Tier current = plugin.ladder().at(tierIndex);
+            if (current == null || openedTiers.contains(tierIndex) || gateFightActive()) {
                 return;
             }
             if (stageTwoTier != tierIndex || stageTwoState != GateState.BOSS_LIVE) {
@@ -286,26 +290,26 @@ public final class GateManager {
             }
             Location where = gateBossSpawn();
             if (where == null) {
-                plugin.getLogger().severe("Gate boss " + still.boss() + " for tier " + tierIndex
+                plugin.getLogger().severe("Gate boss " + current.boss() + " for tier " + tierIndex
                         + " has nowhere to spawn - the border cannot open. "
                         + "Use /chunkbound tier force " + tierIndex + " to open it.");
                 return;
             }
-            BossInstance instance = plugin.bosses().spawnGate(still.boss(), where, tierIndex);
+            BossInstance instance = plugin.bosses().spawnGate(current.boss(), where, tierIndex);
             if (instance == null) {
-                plugin.getLogger().severe("Could not spawn gate boss " + still.boss()
+                plugin.getLogger().severe("Could not spawn gate boss " + current.boss()
                         + " for tier " + tierIndex + " - use /chunkbound tier force " + tierIndex
                         + " to force the tier open.");
                 return;
             }
             liveBoss = instance;
-            plugin.getLogger().info("Gate boss " + still.boss() + " is out for tier " + tierIndex
+            plugin.getLogger().info("Gate boss " + current.boss() + " is out for tier " + tierIndex
                     + " at " + Terrain.describe(instance.currentLocation()) + ".");
         }, delay);
     }
 
     /** A restart lost the boss entity. Put it back without announcing anything. */
-    private void respawnGateBoss(boolean silent) {
+    private void respawnGateBoss() {
         Tier tier = plugin.ladder().at(stageTwoTier);
         if (tier == null || tier.stageTwo() != StageTwo.BOSS) {
             return;
@@ -367,7 +371,7 @@ public final class GateManager {
     /**
      * Someone has handed over a Border Shard.
      *
-     * @return true when the shard was accepted and consumed
+     * @return true when the shard was accepted. The caller then takes the item from the player.
      */
     public boolean onShardHandedIn(Player player) {
         if (stageTwoState != GateState.SHARD_AWAITED || stageTwoTier < 0) {
@@ -401,9 +405,8 @@ public final class GateManager {
     /**
      * A shard tier can stall: the resources are in, and nobody is holding a shard.
      *
-     * <p>Mirrors the gate-boss valve pattern - after a configured wait, shards get cheaper in the
-     * shop and drop more often from crates, rather than the event simply stopping. Checked on the
-     * upkeep tick.
+     * <p>After a configured wait, shards get cheaper in the shop and drop more often from crates,
+     * rather than the event simply stopping. {@code EndgameManager} calls this on its timer.
      */
     public void checkShardValve() {
         if (stageTwoState != GateState.SHARD_AWAITED || valveTripped || shardAwaitedSince <= 0) {
@@ -446,6 +449,7 @@ public final class GateManager {
 
     // ------------------------------------------------------------- opening
 
+    /** Opens a tier: widens the border, then lines up the next tier. Does nothing if already open. */
     private void openTier(int index, boolean silent) {
         Tier tier = plugin.ladder().at(index);
         if (tier == null || !openedTiers.add(index)) {
@@ -475,9 +479,9 @@ public final class GateManager {
                     + " new village(s) into reach.");
         }
         if (!silent) {
-            // Behind the ring so it lands after the expansion broadcast rather than competing
-            // with it. Silent means a restart fast-forward, where re-announcing a shelf that was
-            // stocked hours ago would be a lie about when it happened.
+            // Three seconds late, so it lands after the expansion broadcast rather than competing
+            // with it. Skipped when silent, because a restart should not announce shop unlocks as
+            // if they had just happened.
             //
             // Guarded because this is decoration hanging off the pipeline's most important
             // moment. A shop that failed to load, or a bad entry in shop.yml, must not be able to
@@ -490,13 +494,15 @@ public final class GateManager {
                     plugin.getLogger().warning("Tier " + index + " opened, but announcing its shop"
                             + " unlocks failed: " + ex);
                 }
-            }, 60L);
+            }, 3 * TICKS_PER_SECOND);
         }
 
         // The next tier starts taking contributions once the ring has finished moving, so the
         // expansion is its own moment rather than being stepped on by the next bar appearing.
         Bukkit.getScheduler().runTaskLater(plugin, () -> advance(silent),
-                Math.max(20L, plugin.configs().border().getInt("expansion_seconds", 45) * 20L + 40L));
+                Math.max(TICKS_PER_SECOND,
+                        plugin.configs().border().getInt("expansion_seconds", 45) * TICKS_PER_SECOND
+                                + 2 * TICKS_PER_SECOND));
     }
 
     private void clearStageTwo() {
@@ -509,7 +515,8 @@ public final class GateManager {
     }
 
     /**
-     * Last-resort staff valve. Opens a tier in one step, killing any live gate boss.
+     * Last-resort staff override. Opens a tier in one step, killing that tier's gate boss if it is
+     * out.
      *
      * <p>Broadcasts as if it were earned - players must not be able to tell it was forced.
      */
@@ -522,6 +529,7 @@ public final class GateManager {
                 + ", diameter " + tier.diameter() + ") forced open. "
                 + "The broadcast presents this as earned.");
         if (stageTwoTier == tierIndex && liveBoss != null) {
+            // The boss dying opens the tier, through onGateBossDefeated.
             liveBoss.forceDefeat();
             return true;
         }
@@ -564,11 +572,10 @@ public final class GateManager {
     /**
      * The human name of a tier's stage two, for anything a player reads.
      *
-     * <p>{@code Tier.stageTwoReference()} is an internal id - {@code all_in_iron},
-     * {@code chunk_warden}. It was going straight into {@code /contribute} and the sidebar, which
-     * is how a player ended up looking at "challenge running (all_in_iron)" and asking in Discord
-     * what that meant. The id is the key into the config; the name is the thing that was written
-     * to be read.
+     * <p>{@code Tier.stageTwoReference()} is an internal id for a boss or a challenge -
+     * {@code chunk_warden}, {@code all_in_iron}. Shown as it is, a player would read "challenge
+     * running (all_in_iron)" and be none the wiser. The id is the key into the config; the name is
+     * the thing that was written to be read.
      *
      * <p>Falls back to the id rather than to nothing: a stage two whose reference does not resolve
      * is a config error, and hiding it would make that error invisible in exactly the place
@@ -628,9 +635,8 @@ public final class GateManager {
         if (spot != null) {
             return spot;
         }
-        // On a small early border there may be no standable point that far out. Fall back to the
-        // hub rather than refusing to spawn: a boss at the hub is worse than a boss nowhere, but a
-        // tier that cannot open is worse than both.
+        // On a small early border there may be no standable point that far out. A boss fight at the
+        // hub is not ideal, but a boss that never spawns means a tier that can never open.
         plugin.getLogger().warning("No standable gate-boss spawn at least " + min
                 + " blocks out - falling back to the hub.");
         return plugin.hubLocation();

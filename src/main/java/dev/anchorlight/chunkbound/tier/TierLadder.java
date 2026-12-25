@@ -15,9 +15,8 @@ import java.util.logging.Logger;
 /**
  * The tier ladder, read from {@code tiers.yml}.
  *
- * <p>Ordered strictly by ascending diameter. Tiers are walked in order regardless of what config
- * says, so a ladder authored out of sequence still makes sense rather than letting a later tier
- * open before an earlier one.
+ * <p>Sorted by ascending diameter, whatever order the file lists them in, so a ladder authored out
+ * of sequence still makes sense rather than letting a wider tier open before a narrower one.
  */
 public final class TierLadder {
 
@@ -230,7 +229,7 @@ public final class TierLadder {
         return null;
     }
 
-    /** The largest diameter on the ladder, for validating that the End portal is reachable. */
+    /** The largest diameter on the ladder, for choosing an End portal players can reach. */
     public double largestDiameter() {
         return tiers.isEmpty() ? 0 : tiers.get(tiers.size() - 1).diameter();
     }

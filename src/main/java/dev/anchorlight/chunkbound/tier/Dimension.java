@@ -19,7 +19,7 @@ public enum Dimension {
     /** Gated on the server having lit a Nether portal. */
     NETHER,
 
-    /** Gated on the End being reachable. */
+    /** Gated on a player having entered the End. */
     END;
 
     public static Dimension parse(String raw, Dimension fallback) {

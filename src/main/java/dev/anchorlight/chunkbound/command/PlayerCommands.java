@@ -23,8 +23,9 @@ import java.util.Locale;
  * The player-facing commands: {@code /points}, {@code /contribute}, {@code /shop}, {@code /crate}
  * and {@code /challenges}.
  *
- * <p>All five are routed through one executor because they are all small and all need the same
- * "is the event live" guard.
+ * <p>All five share one executor because they are all small and all need the sender to be a player.
+ * Whether the event has to be live is up to each command: {@code /points} and {@code /challenges}
+ * always answer.
  */
 public final class PlayerCommands implements CommandExecutor, TabCompleter {
 
@@ -74,8 +75,14 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
     // -------------------------------------------------------------- contribute
 
     /**
-     * {@code /contribute} with no arguments lists what the tier wants; {@code all} hands in
-     * everything useful; a bare amount or nothing hands in the held stack.
+     * {@code /contribute}, by argument:
+     * <ul>
+     *   <li>nothing: lists what the tier still wants</li>
+     *   <li>{@code all}: hands in everything useful in the inventory</li>
+     *   <li>{@code hand}: hands in the held stack</li>
+     *   <li>{@code shard}: hands in a held Border Shard</li>
+     *   <li>{@code <material> [amount]}: hands in that material, or all of it with no amount</li>
+     * </ul>
      */
     private void contribute(Player player, String[] args) {
         if (!plugin.schedule().live()) {

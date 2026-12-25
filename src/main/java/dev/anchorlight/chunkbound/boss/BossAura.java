@@ -34,6 +34,7 @@ public enum BossAura {
         return effects;
     }
 
+    /** Parses a config list, warning about unknown names rather than throwing. */
     public static List<BossAura> parseList(List<String> raw, String bossId, Logger logger) {
         List<BossAura> out = new ArrayList<>();
         if (raw == null) {

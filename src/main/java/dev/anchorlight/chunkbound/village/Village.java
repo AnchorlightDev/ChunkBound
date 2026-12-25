@@ -7,8 +7,7 @@ import java.util.UUID;
 /**
  * One adopted village.
  *
- * <p>Note the word: <em>adopted</em>, not built. RuinRun constructs its villages because a
- * superflat map has nothing to send players to. ChunkBound runs on a normal world where villages
+ * <p>Note the word: <em>adopted</em>, not built. ChunkBound runs on a normal world where villages
  * generate on their own, so this is a marker laid over one that already exists - a name, a
  * questgiver, and a couple of quests.
  *
@@ -34,7 +33,7 @@ public final class Village {
         this.questgiverName = questgiverName;
     }
 
-    /** Stable key, derived from the centre block so it survives a restart without being stored. */
+    /** Stable key, derived from the centre block. The state file stores the village under it. */
     public String id() {
         return id;
     }
@@ -63,7 +62,10 @@ public final class Village {
         return questgiver != null;
     }
 
-    /** Horizontal distance from a point, for "which village is this" lookups. */
+    /**
+     * Horizontal distance from a point, for "which village is this" lookups. A point in another
+     * world is infinitely far away, in effect: {@link Double#MAX_VALUE}.
+     */
     public double distanceTo(Location location) {
         if (location == null || location.getWorld() == null
                 || centre.getWorld() == null || !centre.getWorld().equals(location.getWorld())) {

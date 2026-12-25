@@ -40,9 +40,8 @@ import java.util.UUID;
 /**
  * One live boss fight.
  *
- * <p>The fight engine is ported from RuinRun essentially intact, because the hard parts of it are
- * not about RuinRun at all - they are about the ways players break a scripted boss, and those are
- * the same everywhere:
+ * <p>Most of the code here is not the boss's attacks. It is the answer to the ways players break a
+ * scripted boss, and the ways a boss can stall an event that depends on it:
  *
  * <ul>
  *   <li><strong>Anti-cheese.</strong> Pillaring, boxing in, trenching and hiding are four different
@@ -54,16 +53,28 @@ import java.util.UUID;
  *       stops the event. Past a soft timer the fight quietly turns.</li>
  * </ul>
  *
- * <p>What is <em>not</em> ported is the switch over five hard-coded boss kinds. Abilities and
- * auras are composed from config instead - see {@link BossAbility} and {@link BossAura}.
+ * <p>Nothing here is specific to one boss. Abilities and auras are composed from config - see
+ * {@link BossAbility} and {@link BossAura}.
+ *
+ * <p>"Tick" in this class usually means one run of {@link #tick()}, which happens every half
+ * second, not one server tick (a twentieth of a second).
  */
 public final class BossInstance {
 
-    /**
-     * Ticks of confirmed absence before a boss counts as defeated by disappearance. The tick runs
-     * every half second, so this is two seconds.
-     */
+    /** Server ticks between runs of {@link #tick()}: half a second. */
+    private static final long TICK_PERIOD = 10L;
+
+    /** Runs of {@link #tick()} per second, for turning a configured number of seconds into a count. */
+    private static final int TICKS_PER_SECOND = 2;
+
+    /** Runs of {@link #tick()} a boss must be confirmed absent before it counts as defeated. */
     private static final int GONE_CONFIRM_TICKS = 4;
+
+    /** How far away a player can be and still draw the ranged fallback. */
+    private static final double RANGED_FALLBACK_RADIUS = 40;
+
+    /** Within this distance, and in sight, a boss counts as able to reach a player. */
+    private static final double REACHABLE_DISTANCE = 6;
 
     private final ChunkBoundPlugin plugin;
     private final BossDefinition definition;
@@ -87,7 +98,7 @@ public final class BossInstance {
      * <p>{@link Bukkit#getEntity(UUID)} returns null for an entity in an unloaded chunk exactly as
      * it does for one that no longer exists, and the boss is persistent precisely so it survives
      * that. Without a last-known position there is no way to tell "gone" from "not loaded right
-     * now", and the tick read the second as the first.
+     * now", and the tick would read the second as the first.
      */
     private final Map<UUID, Location> lastSeen = new HashMap<>();
 
@@ -105,9 +116,8 @@ public final class BossInstance {
     /** Consecutive ticks on which every member has been confirmed gone. See {@link #tick()}. */
     private int goneTicks;
 
-    /** The radius-scoped bossbar, keyed in the plugin's shared bar service. */
+    /** This fight's bossbar in the plugin's shared bar service, shown only to players in radius. */
     private final String barId;
-    private final BossBar bossBar;
 
     private BukkitTask abilityTask;
     private BukkitTask tickTask;
@@ -136,8 +146,6 @@ public final class BossInstance {
         this.leashPoint = spawnPoint.clone();
         this.gateTier = gateTier;
         this.barId = "boss:" + definition.id() + ":" + UUID.randomUUID();
-        this.bossBar = BossBar.bossBar(MiniMessages.parse(definition.displayName()), 1.0f,
-                BossBar.Color.RED, BossBar.Overlay.PROGRESS);
     }
 
     // ------------------------------------------------------------------ reads
@@ -187,10 +195,10 @@ public final class BossInstance {
      * is unloaded the boss is simply out of view: still alive, still hostile, and about to be
      * handed back the moment somebody walks over.
      *
-     * <p>This is what declared the Hollow King slain while it was still killing people. The boss
-     * wandered out of any loaded chunk, {@code members()} came back empty, the tick read that as a
-     * death and paid everyone out - then {@link #cleanup()} iterated the same empty list and
-     * removed nothing, so the "dead" boss walked back in.
+     * <p>Treating an empty {@code members()} as a death is a bug this class once had. A boss wandered
+     * out of any loaded chunk, the tick read that as a kill and paid everyone out - then
+     * {@link #cleanup()} iterated the same empty list and removed nothing, so the "dead" boss
+     * walked back in and carried on killing people.
      */
     private boolean membersConfirmedGone() {
         for (UUID uuid : members) {
@@ -203,8 +211,8 @@ public final class BossInstance {
             }
             Location where = lastSeen.get(uuid);
             if (where == null || where.getWorld() == null) {
-                // Never observed at all - assume loading, not death. A boss that really has gone
-                // is still reaped by the leash and the deadlock valve.
+                // Never observed at all - assume loading, not death. Not expected in practice:
+                // spawnMember records a position for everything it adds.
                 return false;
             }
             if (!where.getWorld().isChunkLoaded(where.getBlockX() >> 4, where.getBlockZ() >> 4)) {
@@ -237,7 +245,7 @@ public final class BossInstance {
             double angle = (Math.PI * 2 / types.size()) * i;
             Location at = types.size() == 1 ? spawnPoint
                     : spawnPoint.clone().add(Math.cos(angle) * 2.0, 0, Math.sin(angle) * 2.0);
-            base(world, types.get(i), at);
+            spawnMember(world, types.get(i), at);
         }
         sharedMaxHealth = members().stream()
                 .mapToDouble(BossInstance::maxHealth)
@@ -249,11 +257,12 @@ public final class BossInstance {
         startTasks();
     }
 
-    private LivingEntity base(World world, EntityType type, Location at) {
+    /** Spawns one base mob, gives it the boss's attributes and starts tracking it as a member. */
+    private void spawnMember(World world, EntityType type, Location at) {
         Entity entity = world.spawnEntity(at, type);
         if (!(entity instanceof LivingEntity living)) {
             entity.remove();
-            return null;
+            return;
         }
         living.customName(MiniMessages.parse(definition.displayName()));
         living.setCustomNameVisible(true);
@@ -273,7 +282,6 @@ public final class BossInstance {
         members.add(living.getUniqueId());
         lastSeen.put(living.getUniqueId(), living.getLocation());
         protectFromDaylight(living);
-        return living;
     }
 
     /**
@@ -329,7 +337,7 @@ public final class BossInstance {
      * <p>Only the ones that burn get a helmet. Fitting one to the Warden or the Ravagers would be
      * armour on a mob that was never in danger - visible in game, and confusing about what the
      * helmet is for. Note the omissions: a wither skeleton, a husk and a zombified piglin are all
-     * undead and none of them burn, so an "is it undead" test would be wrong in both directions.
+     * undead and none of them burn, so an "is it undead" test would put helmets on all three.
      */
     private static boolean burnsInDaylight(EntityType type) {
         return switch (type) {
@@ -357,7 +365,7 @@ public final class BossInstance {
         BURN,
         /** An unbreakable, undroppable helmet - vanilla's own answer. */
         HELMET,
-        /** Fire ticks cleared every tick: covers lava and fire aspect too, not just the sun. */
+        /** Fire put out every half second: covers lava and fire aspect too, not just the sun. */
         IMMUNE
     }
 
@@ -392,7 +400,7 @@ public final class BossInstance {
     private void startTasks() {
         abilityTask = Bukkit.getScheduler().runTaskTimer(plugin, this::ability,
                 definition.abilityIntervalTicks(), definition.abilityIntervalTicks());
-        tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 10L, 10L);
+        tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, TICK_PERIOD, TICK_PERIOD);
     }
 
     /** Half-second housekeeping: bossbar, auras, anti-cheese, pursuit, attrition, death check. */
@@ -616,7 +624,7 @@ public final class BossInstance {
 
     /** Pillaring is answered by pulling the player back down toward the boss. */
     private void checkCamping(Location at, double heightAboveGround, int seconds) {
-        int threshold = Math.max(1, seconds * 2);
+        int threshold = Math.max(1, seconds * TICKS_PER_SECOND);
         for (Player player : nearbyPlayers(at, definition.antiCheese().noBuildRadius())) {
             World world = player.getWorld();
             int ground = world.getHighestBlockYAt(player.getLocation());
@@ -657,7 +665,7 @@ public final class BossInstance {
             stuckTicks = 0;
         }
         lastPosition = at;
-        if (stuckTicks < seconds * 2) {
+        if (stuckTicks < seconds * TICKS_PER_SECOND) {
             return;
         }
         stuckTicks = 0;
@@ -690,20 +698,20 @@ public final class BossInstance {
 
     /** If the boss cannot reach anybody, hiding stops working: it starts throwing things instead. */
     private void checkRangedFallback(List<LivingEntity> live, Location at, int afterSeconds) {
-        Player nearest = nearestPlayer(at, 40);
+        Player nearest = nearestPlayer(at, RANGED_FALLBACK_RADIUS);
         if (nearest == null) {
             noPathTicks = 0;
             return;
         }
         boolean reachable = live.stream().anyMatch(member ->
                 member.hasLineOfSight(nearest)
-                        && member.getLocation().distance(nearest.getLocation()) < 6);
+                        && member.getLocation().distance(nearest.getLocation()) < REACHABLE_DISTANCE);
         if (reachable) {
             noPathTicks = 0;
             return;
         }
         noPathTicks++;
-        if (noPathTicks < afterSeconds * 2) {
+        if (noPathTicks < afterSeconds * TICKS_PER_SECOND) {
             return;
         }
         noPathTicks = 0;
@@ -955,7 +963,10 @@ public final class BossInstance {
         }
     }
 
-    /** When one of a pack dies, the survivors speed up. */
+    /**
+     * Drops a dead member. In a pack with a shared health pool the survivors speed up; the last
+     * death ends the fight.
+     */
     public void onMemberDied(LivingEntity member, Player killer) {
         members.remove(member.getUniqueId());
         if (definition.sharedPool()) {
@@ -1025,7 +1036,7 @@ public final class BossInstance {
         cleanup();
         plugin.bosses().forget(this);
 
-        // Stage two is done, so the ring opens.
+        // The boss was stage two of its tier (stage one is the contributions), so the ring opens.
         if (gateBoss()) {
             plugin.gates().onGateBossDefeated(gateTier);
         }
@@ -1057,9 +1068,9 @@ public final class BossInstance {
     /**
      * Removes a member, loading the chunk it was last seen in if it is not currently resolvable.
      *
-     * <p>Iterating {@code members()} here was the second half of the Hollow King bug: on the one
-     * path where the boss most needed removing - nobody near it, so nothing loaded - the list was
-     * empty and cleanup was a no-op over a boss that was still alive.
+     * <p>Cleanup works from the stored ids rather than from {@code members()}, which only returns
+     * loaded entities. With nobody near the boss that list is empty, so cleanup would do nothing
+     * to a boss that was still alive.
      */
     private void removeEvenIfUnloaded(UUID uuid) {
         Entity entity = Bukkit.getEntity(uuid);

@@ -123,7 +123,10 @@ public final class BossManager {
         return new ArrayList<>(active);
     }
 
-    /** Spawns an ordinary boss. Returns the live instance, or null if the id or location is no good. */
+    /**
+     * Spawns an ordinary boss. Returns the live instance, or null if the id or location is no good
+     * or the event is not live.
+     */
     public BossInstance spawn(String id, Location where) {
         return spawn(id, where, -1);
     }
@@ -131,8 +134,8 @@ public final class BossManager {
     /**
      * Spawns a boss that gates a border tier.
      *
-     * <p>Killing it is the only thing that opens the ring, so it gets the actionbar tracker, the
-     * pursuit behaviour and the deadlock valves.
+     * <p>Killing it is what opens the ring, so it also gets the actionbar tracker. Pursuit and the
+     * deadlock valves are not special to gate bosses: every boss has them.
      */
     public BossInstance spawnGate(String id, Location where, int tierIndex) {
         return spawn(id, where, Math.max(0, tierIndex));
@@ -160,7 +163,7 @@ public final class BossManager {
         return instance;
     }
 
-    /** The live gate boss, if any. Event exclusions and the actionbar tracker hang off this. */
+    /** The live gate boss, or null. The actionbar tracker and the displays at the hub use this. */
     public BossInstance activeGateBoss() {
         for (BossInstance instance : active()) {
             if (instance.gateBoss()) {
@@ -188,14 +191,13 @@ public final class BossManager {
     // ------------------------------------------------------ actionbar tracker
 
     /**
-     * While a gate boss is alive, every player in the overworld gets a refreshed actionbar with
-     * the distance and compass direction to it - the boss is a progression dependency, so nobody
+     * While a gate boss is alive, every player in its world gets a refreshed actionbar with the
+     * distance and compass direction to it - the boss is a progression dependency, so nobody
      * should have to guess where it is.
      *
-     * <p>Hot path for up to about twenty players a few times a second, so it is kept
-     * allocation-light: the boss position, the flattened name and the direction table are resolved
-     * once per pass rather than per player, and the task stops itself the moment no gate boss is
-     * out.
+     * <p>This runs a few times a second for every player, so the boss position and the flattened
+     * name are resolved once per pass rather than per player, and the task stops itself once no
+     * gate boss is out.
      *
      * <p>Bossbars stay radius-only and are deliberately NOT made server-wide: the bar is for the
      * people at the fight, the actionbar is for everyone else.
@@ -227,9 +229,9 @@ public final class BossManager {
         double bossZ = at.getZ();
 
         for (Player player : world.getPlayers()) {
-            Location eye = player.getLocation();
-            double dx = bossX - eye.getX();
-            double dz = bossZ - eye.getZ();
+            Location from = player.getLocation();
+            double dx = bossX - from.getX();
+            double dz = bossZ - from.getZ();
             int metres = (int) Math.round(Math.sqrt(dx * dx + dz * dz));
             player.sendActionBar(MiniMessages.parse(
                     plugin.messages().raw("boss.tracker"),
@@ -271,7 +273,7 @@ public final class BossManager {
     }
 
     /**
-     * Whether a block placement falls inside any live boss bubble.
+     * The live boss whose no-build bubble covers this location, or null if building is allowed.
      *
      * <p>Checked against the boss's live position, so the bubble travels with the fight.
      */

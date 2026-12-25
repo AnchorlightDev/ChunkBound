@@ -17,8 +17,7 @@
       The release target is what the jar EMITS, and it decides the oldest JVM that can load it.
       Nothing in this plugin needs anything newer than 21, and pinning 25 would mean the jar
       refuses to load on a Java 21 server with UnsupportedClassVersionError before a single line
-      of it runs. StoneLib learned this the hard way when a Java 25 build of it took down a Java 21
-      proxy - see the note in its pom.
+      of it runs.
 
       Building still needs JDK 25, because paper-api 26.2 is itself Java 25 and javac has to be
       able to READ it. It happily reads newer class files and emits 21-compatible bytecode.
@@ -30,7 +29,6 @@
     <!--
       Pinned exactly rather than given as a range: the '-stable' qualifier makes Maven version
       ranges resolve to nothing, so '[26.2.build,)' silently fails to match anything useful.
-      This is the version the CFC test server runs.
     -->
     <paper.version>26.2.build.123-stable</paper.version>
 
@@ -39,10 +37,8 @@
       sound, and the persistent-data tagging on ItemBuilder. 2.2.1 drops StoneLib's own bytecode
       target back to Java 21, which is why this plugin can target 21 as well.
 
-      RuinRun stays pinned to StoneLib 1.3 and is deliberately NOT moved. 1.3 is a different
-      package (dev.anchorlight.StoneLib, renamed to lower-case at 1.4) built for Java 21, so
-      "bump the shared library and leave the other plugin alone" is only true because the two
-      lineages never meet. Do not try to move RuinRun onto 2.x as part of a ChunkBound change.
+      Do not go below 1.4: older versions use a different package name (dev.anchorlight.StoneLib,
+      with capitals), so none of the imports here would resolve.
     -->
     <stonelib.version>2.3.0</stonelib.version>
   </properties>
@@ -71,9 +67,9 @@
       weighted loot tables, item building, the event clock, population scaling, the shop engine
       and the flat-file store. Shaded in, since it is a library rather than a plugin.
 
-      sqlite-jdbc is excluded deliberately: ChunkBound has no database and nothing leaves this
-      world, so the driver must not be dragged into the jar. Adventure is excluded because Paper
-      already bundles it.
+      sqlite-jdbc and HikariCP (a database connection pool) are excluded deliberately: ChunkBound
+      has no database, so neither should be dragged into the jar. Adventure is excluded because
+      Paper already bundles it.
     -->
     <dependency>
       <groupId>dev.anchorlight</groupId>
@@ -161,11 +157,10 @@
         <version>3.6.2</version>
         <!--
           Shade rewrites every class it packages in order to apply relocations, so it needs an ASM
-          that understands the bytecode it is reading. The version bundled with the plugin predates
-          Java 25 (class file major 69) and fails with "Unsupported class file major version 69" on
-          our own classes, not on anything we depend on. Pinned here rather than by bumping the
-          plugin alone, because the plugin's own release cadence lags new JDKs - expect to raise
-          this again at Java 26.
+          (a bytecode library) that understands the class files it is reading. One that is too old
+          fails with "Unsupported class file major version". Everything packaged today is Java 21
+          bytecode; pinning a recent ASM means raising java.version to 25 would not break the build.
+          Raise this too if you ever target something newer than that.
         -->
         <dependencies>
           <dependency>
@@ -223,11 +218,11 @@
                     <exclude>dev/anchorlight/stonelib/permission/**</exclude>
                     <exclude>dev/anchorlight/stonelib/vanish/**</exclude>
                     <!--
-                      `hologram` is IN: the contribution post carries a floating sign. It was
-                      excluded as unused, and the exclusion outlived that being true - the build
-                      stayed green because the module is on the compile classpath and only the
-                      SHADED artifact drops it, so the failure was a NoClassDefFoundError at
-                      plugin enable and nowhere earlier.
+                      Before excluding a module, check nothing uses it. `hologram`, for one, has to
+                      stay in: the contribution post carries a floating sign. The build will not
+                      catch a mistake, because the module is still on the compile classpath and
+                      only the SHADED jar drops it. The failure is a NoClassDefFoundError when the
+                      plugin is enabled.
                     -->
                     <!-- Unused: no custom rendering in this event. -->
                     <exclude>dev/anchorlight/stonelib/render/**</exclude>

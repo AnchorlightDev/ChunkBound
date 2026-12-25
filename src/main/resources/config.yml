@@ -120,11 +120,10 @@ starting_kit:
 # ---------------------------------------------------------------------
 # THE HUB
 #
-# Deliberately small. RuinRun builds an elaborate hub because a
-# superflat world has nothing else in it; here the world is the
-# attraction and a large plugin-built structure sits oddly on generated
-# terrain. What is needed is a flat, safe platform at the centre of a
-# one-chunk border, with the contribution post on it.
+# Deliberately small. The world itself is the attraction, and a large
+# plugin-built structure sits oddly on generated terrain. What is
+# needed is a flat, safe platform at the centre of a one-chunk border,
+# with the contribution post on it.
 # ---------------------------------------------------------------------
 hub:
   platform_radius: 4
@@ -150,12 +149,10 @@ hub:
   # where everyone spawns. It starts from world spawn and searches
   # outward for somewhere the event can actually be played.
   #
-  # An ocean spawn is the case that forced this. The search used to
-  # give up after 24 blocks and put the hub at the spawn column
-  # regardless, which centres a one-chunk border on open water: players
-  # spawn swimming, there is no land inside the ring, and there is no
-  # wood, no stone and nothing to contribute. Not a hard start - a dead
-  # one. Escaping an ocean takes hundreds of blocks, not twenty-four.
+  # An ocean spawn is why this has to be large. A one-chunk border
+  # centred on open water has no land inside the ring, so no wood, no
+  # stone and nothing to contribute. Not a hard start - a dead one.
+  # Escaping an ocean takes hundreds of blocks, not a couple of dozen.
   search_radius: 512
 
   # A single standable column is not enough: a rock sticking out of the
@@ -172,8 +169,8 @@ hub:
 # REACHABLE is a different question - it has to fall inside the largest
 # border tier, or the dragon is behind a wall nobody can cross.
 #
-# On first start the plugin searches, compares, and either adopts the
-# stronghold or builds a room. The decision is then PERSISTED, so a
+# When the event first goes live the plugin searches, compares, and
+# either adopts the stronghold or builds a room. The decision is then PERSISTED, so a
 # restart never searches again and never places a second room.
 #
 # The stronghold search is a main-thread structure lookup and can hang
@@ -200,12 +197,11 @@ portal_room:
 # ---------------------------------------------------------------------
 # STRUCTURE REPORT
 #
-# RuinRun PASTES structures into each new ring, because a superflat map
-# has nothing to send players to. On a normal world that fix would be
-# actively harmful - pasting a village onto terrain that already has
-# one gives you two villages inside each other.
+# A normal world already has villages and temples to find, so nothing
+# is built in a new ring: pasting a village onto terrain that already
+# has one gives you two villages inside each other.
 #
-# So this only REPORTS what the new ring opened up, to the console. It
+# This only REPORTS what the new ring opened up, to the console. It
 # is a useful signal for judging whether the tier curve is landing
 # anywhere interesting.
 # ---------------------------------------------------------------------
@@ -225,14 +221,12 @@ display:
   # The floating sign over the contribution barrel: the tier, what is
   # wanted, and the item to bring.
   #
-  # This is the only thing in the event that answers "what am I
-  # supposed to be doing" for a player who logs in after the
-  # announcement. The sidebar had room for a state and printed
-  # "challenge running", which is true and useless; the broadcast went
-  # to chat once and scrolled away. People asked in Discord instead.
+  # It answers "what am I supposed to be doing" for a player who logs in
+  # after the announcement. That went to chat once and scrolled away,
+  # and the sidebar only has room for a short state.
   #
-  # The entities are non-persistent and tagged, so a crash cannot leave
-  # a stack of ghost signs over the barrel.
+  # The entities are tagged, so any left behind by a crash are found and
+  # removed rather than stacking up as ghost signs over the barrel.
   hologram_enabled: true
   hologram_height: 1.4
   hologram_item_height: 0.75
@@ -248,5 +242,10 @@ display:
   hologram_icon_waiting: BARREL
   hologram_icon_done: NETHER_STAR
 
+# How often player points are saved to disk, when they have changed.
 autosave_seconds: 300
+
+# How often the plugin repairs the hub, saves other progress and checks
+# on running systems. 20 ticks is one second; values below 40 are
+# raised to 40.
 upkeep_ticks: 100

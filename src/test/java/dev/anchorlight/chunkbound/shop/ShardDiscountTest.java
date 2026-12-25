@@ -48,7 +48,7 @@ class ShardDiscountTest {
     private static final int CONFIG_PRICE = 400;
     /** What the valve brings it down to at the shipped 0.5 multiplier. */
     private static final int DISCOUNTED = 200;
-    /** Ry's balance in the report: enough for the discount, not enough for the config price. */
+    /** Enough for the discounted price, not enough for the config price. */
     private static final int BALANCE = 309;
 
     @TempDir

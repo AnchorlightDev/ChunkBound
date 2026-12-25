@@ -13,11 +13,8 @@
 # MiniMessage dark_gray is #555555. On Minecraft's translucent chat
 # background that is already marginal, and over the world border
 # warning overlay - which is bright, full-screen, and exactly when this
-# plugin talks most - it is unreadable.
-#
-# It was being used for the points balance on every payout, every
-# progress count, and the list of what a tier still wants. All of which
-# is the part the player actually needed to read.
+# plugin talks most - it is unreadable. So never use it for a balance,
+# a progress count or a list of what a tier wants.
 #
 #   white      the thing you are meant to read: names, numbers, items
 #   gray       connective prose, and secondary detail in brackets
@@ -50,8 +47,8 @@
 config-version: 1
 
 # Short on purpose. "[ChunkBound] " is thirteen characters of the same
-# word on every single line, and the plugin talks a lot - it pushed the
-# text that actually matters a third of the way across the screen. The
+# word on every single line, and the plugin talks a lot, so it would push
+# the text that actually matters well across the screen. The
 # tag stays so a player can still tell these apart from the other
 # plugins on the server.
 prefix: "<dark_gray>[<aqua>CB<dark_gray>] <gray>"
@@ -305,9 +302,9 @@ display:
   contributed: "<gray>Given: <white><units>"
   tier_name: "<gold><tier></gold> <gray>(<number>/<total>)"
   tier_progress: "<gray><progress><dark_gray>/<gray><target>"
-  # <reference> is the stage two's NAME, not its id. Leaving it out is
-  # what made the sidebar read "challenge running" and nothing else -
-  # true, and no use to anyone who missed the broadcast.
+  # <reference> is the stage two's NAME, not its id. Without it the
+  # sidebar only says "challenge running", which is no use to anyone who
+  # missed the broadcast.
   stage_two: "<yellow><state>"
   stage_two_named: "<yellow><reference>"
   ladder_finished: "<gold>Ladder complete"
@@ -319,10 +316,10 @@ display:
 # ---------------------------------------------------------------------
 # THE POST HOLOGRAM
 #
-# The floating sign over the contribution barrel. This is the ONLY
-# place that answers "what am I supposed to be doing" for a player who
-# was not online when it was announced - the sidebar has room for a
-# state and nothing else, and the broadcast scrolled away hours ago.
+# The floating sign over the contribution barrel. It answers "what am I
+# supposed to be doing" for a player who was not online when it was
+# announced: the sidebar only has room for a name or a state, and the
+# broadcast scrolled away hours ago.
 #
 # So say what the thing IS, not what it is called. "First Footing"
 # means nothing; "everyone online in a full set of iron" means

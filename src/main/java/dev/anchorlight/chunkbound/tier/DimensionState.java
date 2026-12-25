@@ -10,17 +10,17 @@ import java.util.logging.Logger;
  * Which dimensions the server has actually reached.
  *
  * <p>This is the gate on a tier's resource mix: Nether materials only enter a requirement once a
- * portal has been lit, and End materials only once the End is reachable. Without it, an early tier
- * could ask for netherrack from a server that has no way to get any, which is a stalled event with
- * no visible cause.
+ * portal has been lit, and End materials only once a player has entered the End. Without it, an
+ * early tier could ask for netherrack from a server that has no way to get any, which is a stalled
+ * event with no visible cause.
  *
  * <p>One source of truth, deliberately. The Nether being reached is also a server goal and is
  * noticed by a listener, but both of those report <em>here</em> rather than each answering the
  * question separately - two systems that each detect the same milestone will eventually disagree,
  * and the one that gates the tier ladder is the one that matters.
  *
- * <p>Latching, never cleared: a portal that has been lit stays lit as far as the ladder is
- * concerned, even if somebody later breaks it.
+ * <p>Latching: only a staff reset clears it. A portal that has been lit stays lit as far as the
+ * ladder is concerned, even if somebody later breaks it.
  */
 public final class DimensionState {
 

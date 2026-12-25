@@ -32,13 +32,9 @@ import java.util.StringJoiner;
  * ChunkBound's shop: the deterministic alternative to gambling on crates.
  *
  * <p>The menus, the pagination, the click routing, the limited stock and the order a purchase runs
- * in are all StoneLib's {@link ShopView}. What is left here - and it is the only part that was
- * ever ChunkBound-specific - is the vocabulary of actions, the currency, and which categories are
- * open right now.
- *
- * <p>The split is worth stating because it is the point of the exercise: RuinRun's shop is about
- * five hundred lines, and roughly four hundred of them are plumbing that has nothing to do with
- * RuinRun. Those four hundred moved. These two hundred stayed.
+ * in are all StoneLib's {@link ShopView}, because any plugin's shop needs those. What is left here is
+ * the part only ChunkBound can answer: what each action does, what the currency is, how things are
+ * worded, and which entries are open right now.
  */
 public final class ShopService implements ShopContext {
 
@@ -47,6 +43,12 @@ public final class ShopService implements ShopContext {
 
     /** Condition tag that hides an entry unless a shard tier is actually waiting. */
     private static final String VISIBLE_SHARD_WANTED = "shard_wanted";
+
+    /** Prefix of a tier-gated visibility tag: {@code tier:4}. */
+    private static final String TIER_PREFIX = "tier:";
+
+    /** Prefix StoneLib gives an entry's enchantments when it turns them into args. */
+    private static final String ENCHANTMENT_PREFIX = "enchantment.";
 
     private static final String KEY_STOCK = "shop_stock";
 
@@ -130,14 +132,9 @@ public final class ShopService implements ShopContext {
     /**
      * Resolves a {@code visible_when} tag.
      *
-     * <p>{@code late_game} is the conditionally hidden late category kept from RuinRun: the
-     * late-game list is not visible to be planned around for the whole event. What sits behind it
-     * here is expensive limited-stock frontier gear rather than RuinRun's targeted chaos
-     * purchases - see {@code EventSchedule#lateShopOpen} for why.
+     * <p>{@code late_game} hides expensive, limited-stock gear until late on, so nobody can plan
+     * around it for the whole event. See {@code EventSchedule#lateShopOpen} for when it opens.
      */
-    /** Prefix of a tier-gated visibility tag: {@code tier:4}. */
-    private static final String TIER_PREFIX = "tier:";
-
     @Override
     public boolean visible(Player viewer, String visibleWhen) {
         String tag = visibleWhen.toLowerCase(Locale.ROOT);
@@ -158,12 +155,10 @@ public final class ShopService implements ShopContext {
     }
 
     /**
-     * The tier number in a {@code tier:N} visibility tag, or null when the tag is not one.
+     * The ladder index for a {@code tier:N} visibility tag, or null when the tag is not one.
      *
-     * <p>Tags are numbered by the tier's <em>position</em>, one-based, because that is the number
-     * players see everywhere else - the sidebar says "(4/9)", not "index 3". Writing
-     * {@code tier:4} in shop.yml and having it key off the fourth tier is the only reading that
-     * does not need a footnote.
+     * <p>Tags count from one, because that is the number players see everywhere else: the sidebar
+     * says "(4/9)". The ladder counts from zero, so {@code tier:4} returns 3.
      */
     private static Integer tierOf(String tag) {
         if (!tag.startsWith(TIER_PREFIX)) {
@@ -233,11 +228,11 @@ public final class ShopService implements ShopContext {
     // --------------------------------------------------------------- actions
 
     /**
-     * ChunkBound's action vocabulary.
+     * Carries out what an entry's {@code action} asks for.
      *
-     * <p>Note what is absent: RuinRun's {@code BORDER_EXPANSION}. Here the tier pipeline is the
-     * whole game, so an entry that buys past it is a bypass rather than a shortcut - if one large
-     * balance can skip a tier, nobody else has a reason to push the shared bar.
+     * <p>There is deliberately no action that expands the border. Opening tiers together is the
+     * whole game, and if one large balance could skip a tier, nobody else would have a reason to
+     * push the shared bar.
      */
     @Override
     public boolean deliver(Player buyer, ShopEntry entry) {
@@ -274,10 +269,10 @@ public final class ShopService implements ShopContext {
     /** Enchantments arrive from config as {@code enchantment.<key>} args. */
     private void applyEnchantments(ItemStack item, ShopEntry entry) {
         entry.args().forEach((key, value) -> {
-            if (!key.startsWith("enchantment.")) {
+            if (!key.startsWith(ENCHANTMENT_PREFIX)) {
                 return;
             }
-            var enchantment = LootTable.enchantment(key.substring("enchantment.".length()));
+            var enchantment = LootTable.enchantment(key.substring(ENCHANTMENT_PREFIX.length()));
             if (enchantment == null) {
                 return;
             }
@@ -387,11 +382,9 @@ public final class ShopService implements ShopContext {
      * <p>A shard entry is priced dynamically so the anti-deadlock valve can discount it, which a
      * static config price cannot express.
      *
-     * <p>StoneLib calls this for the quote <em>and</em> the charge, so the two cannot drift. They
-     * did once: this was a private helper driving only the lore and the messages while the engine
-     * billed {@code entry.price()}. A valve discount was then worth nothing but a misleading price
-     * tag - a player holding 309, with the shard discounted from 400 to 200, was told "Border
-     * Shard costs 200. You have 309." and refused.
+     * <p>StoneLib calls this for the quote <em>and</em> the charge, so the two cannot drift. Keep any
+     * price change in here: a discount applied only to the lore would show 200 and still bill the
+     * config price of 400.
      */
     @Override
     public int price(ShopEntry entry) {

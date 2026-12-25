@@ -12,9 +12,8 @@ import org.bukkit.block.Block;
 /**
  * The hub: the centre of the border, the spawn point, and where the contribution post lives.
  *
- * <p>Deliberately small. RuinRun builds an elaborate hub because a superflat world has nothing
- * else in it; here the world is the attraction and a large plugin-built structure would sit oddly
- * on generated terrain. What is needed is a flat, safe, findable platform at the centre of a
+ * <p>Deliberately small. The generated world is the attraction, and a large plugin-built structure
+ * would sit oddly on it. What is needed is a flat, safe, findable platform at the centre of a
  * one-chunk border - so that is what this builds.
  *
  * <p>Placed once and persisted. Re-running it on an event in progress would flatten whatever
@@ -26,6 +25,12 @@ public final class HubBuilding {
     private static final String KEY_X = "hub.x";
     private static final String KEY_Y = "hub.y";
     private static final String KEY_Z = "hub.z";
+
+    /** Distance between search rings when looking for a hub site: one chunk. */
+    private static final int SEARCH_STEP = 16;
+
+    /** Blocks of air cleared above the platform, so players can stand and jump on it. */
+    private static final int HEADROOM = 3;
 
     private final ChunkBoundPlugin plugin;
     private final YamlStore store;
@@ -107,20 +112,19 @@ public final class HubBuilding {
     /**
      * Finds somewhere the event can actually be played.
      *
-     * <p>The old version asked {@code Terrain.nearestStandable} for standable ground within 24
-     * blocks and, on failing, put the hub at the spawn column anyway. An ocean spawn fails both
-     * halves of that: nothing within 24 blocks of open water is standable, and the fallback then
-     * sites the hub - and therefore the centre of a one-chunk border - on the surface of the sea.
-     * Players spawn in the water with no land inside the ring, no wood, no stone and nothing to
-     * contribute. That is not a difficult start, it is a dead one.
+     * <p>The case to avoid is an ocean spawn. The hub is also the centre of a one-chunk border, so
+     * a hub on open water means players spawn swimming with no land inside the ring, no wood, no
+     * stone and nothing to contribute. That is not a difficult start, it is a dead one.
      *
-     * <p>Two changes. The search goes much further, because escaping an ocean takes hundreds of
-     * blocks, not twenty-four. And a candidate has to have <em>land around it</em>, not just one
-     * standable column - a rock sticking out of the sea passes the column test and is the same
-     * softlock.
+     * <p>So the search goes a long way, because escaping an ocean takes hundreds of blocks. A
+     * candidate has to have <em>land around it</em>, not just one standable column: a rock sticking
+     * out of the sea passes the column test and is just as unplayable. And when nothing qualifies
+     * this gives up rather than settling for the spawn column.
      *
-     * <p>Sampled on a stride, expanding outward, so the first site found is the nearest one that
-     * works and the scan does not load every chunk in a 512-block circle.
+     * <p>Points are sampled on widening rings, so the site found is close to the nearest one that
+     * works, without checking every column in a 512-block circle.
+     *
+     * @return the site, or null when nowhere within the search radius will do
      */
     private Location findSite(World world, Location spawn) {
         int maxRadius = searchRadius();
@@ -131,9 +135,8 @@ public final class HubBuilding {
         if (suitable(world, spawn.getBlockX(), spawn.getBlockZ(), half, required)) {
             return Terrain.surface(world, spawn.getBlockX(), spawn.getBlockZ());
         }
-        // 16 blocks between rings: a chunk, which is the unit the event is built in, and fine
-        // enough that the hub never ends up needlessly far from where the map intended spawn.
-        for (int radius = 16; radius <= maxRadius; radius += 16) {
+        for (int radius = SEARCH_STEP; radius <= maxRadius; radius += SEARCH_STEP) {
+            // More points on wider rings, which keeps them about 25 blocks apart.
             int samples = Math.max(8, radius / 4);
             for (int i = 0; i < samples; i++) {
                 double angle = (Math.PI * 2 / samples) * i;
@@ -160,10 +163,10 @@ public final class HubBuilding {
     }
 
     /**
-     * A flat platform with the contribution post at its centre.
+     * A flat, round platform with the contribution post at its centre.
      *
-     * <p>Sized from config and kept inside the starting border, so the very first thing players
-     * see is somewhere to stand rather than a hole in the ground.
+     * <p>Sized from config. The default fits inside the starting border, but nothing here checks
+     * that a larger {@code hub.platform_radius} does.
      */
     private void build(World world, Location centre) {
         int radius = Math.max(2, plugin.configs().main().getInt("hub.platform_radius", 4));
@@ -181,8 +184,7 @@ public final class HubBuilding {
                 boolean rim = x * x + z * z > (radius - 1) * (radius - 1);
                 world.getBlockAt(centre.getBlockX() + x, baseY, centre.getBlockZ() + z)
                         .setType(rim ? edge : floor, false);
-                // Clear headroom so the platform is actually usable.
-                for (int y = 1; y <= 3; y++) {
+                for (int y = 1; y <= HEADROOM; y++) {
                     Block above = world.getBlockAt(centre.getBlockX() + x, baseY + y,
                             centre.getBlockZ() + z);
                     if (!above.getType().isAir()) {
@@ -203,6 +205,7 @@ public final class HubBuilding {
                         + Terrain.describe(post.getLocation()) + "."));
     }
 
+    /** The material with this name, or {@code fallback} (with a warning) if there is none. */
     private Material material(String name, Material fallback) {
         Material material = Material.matchMaterial(name);
         if (material == null) {
@@ -219,7 +222,8 @@ public final class HubBuilding {
      * radius would be the obvious implementation and would be catastrophic here: the starting
      * border is sixteen blocks across, so a bubble big enough to cover the platform covers most of
      * the chunk the whole server is standing in, and nobody could mine the dirt and cobblestone
-     * that tier 1 asks for. The floor disc and the post, and nothing else.
+     * that tier 1 asks for. This covers the floor disc only; the post on top of it is protected
+     * separately, by {@code ContributionListener}.
      */
     public boolean isPlatform(Location location) {
         if (hub == null || location == null || location.getWorld() == null
@@ -239,11 +243,12 @@ public final class HubBuilding {
     }
 
     /**
-     * Puts the platform back if part of it has gone.
+     * Puts the platform back if part of it has gone. Only fills air, so a floor block that was
+     * swapped for another block is left alone.
      *
      * <p>Protection stops players; it does not stop staff, an explosion the plugin itself set off,
-     * or a world edit. Rebuilding the floor is cheap and the alternative is a hub with holes in it
-     * that nobody notices until the post falls through one.
+     * or a world edit. Rebuilding the floor is cheap, and the alternative is a hub with holes in
+     * it.
      *
      * @return how many blocks were replaced
      */

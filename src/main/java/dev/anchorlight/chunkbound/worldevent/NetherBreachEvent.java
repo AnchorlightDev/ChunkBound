@@ -44,13 +44,12 @@ import java.util.Random;
  * killed while the mobs were all still standing there. Every piglin and hoglin is spawned immune.
  *
  * <p><strong>Despawning.</strong> A hostile mob far from any player is removed by the server. An
- * objective that is "kill all of them" cannot have members quietly deleted, or the count never
- * reaches zero and the event runs to timeout with nothing visible to fight. They are persistent,
- * and they are leashed to the portal so they cannot wander out of the fight either.
+ * objective that is "kill all of them" cannot have members quietly deleted, or the count falls to
+ * zero and pays everyone out for a fight nobody had. They are persistent, and they are leashed to the portal so they cannot wander out of the fight either.
  */
 public final class NetherBreachEvent extends WorldEvent {
 
-    /** Long enough to outlast any event. Not MAX_VALUE, which some versions treat as a wrap risk. */
+    /** 24 hours in ticks: long enough to outlast any breach, and nowhere near overflowing an int. */
     private static final int NEVER_RETURN = 20 * 60 * 60 * 24;
 
     private static final String BAR = "nether_breach";
@@ -212,9 +211,8 @@ public final class NetherBreachEvent extends WorldEvent {
             hoglin.setImmuneToZombification(true);
         }
         if (living instanceof Piglin piglin) {
-            // An adult piglin with no gold ignores players wearing gold. Baby piglins do not, and
-            // neither does one that has already been angered.
-            piglin.setImmuneToZombification(true);
+            // Adults only: a baby piglin never attacks players, so it would just be something to
+            // chase. An adult still ignores anyone wearing gold until it is provoked.
             piglin.setBaby(false);
         }
         double health = config().getDouble("health_multiplier", 1.0);
@@ -335,7 +333,7 @@ public final class NetherBreachEvent extends WorldEvent {
      * The window ran out with mobs still standing.
      *
      * <p>They are removed rather than left. This event deliberately makes its mobs persistent and
-     * undespawnable, so abandoning them would leave a permanent pack of overworld-immune piglins
+     * undespawnable, so abandoning them would leave a permanent pack of piglins that never convert
      * camped on somebody's portal - the event's own cleanup is the only thing that can undo that.
      */
     private void fail() {
@@ -355,7 +353,7 @@ public final class NetherBreachEvent extends WorldEvent {
         portal = null;
     }
 
-    /** Whether a dying mob belongs to this breach, for the listener that reports progress. */
+    /** Whether a live mob belongs to this breach. */
     public boolean owns(Entity entity) {
         return entity != null && running() && spawnedEntities().contains(entity);
     }

@@ -16,18 +16,18 @@ import java.util.List;
 /**
  * A crate of supplies dropped somewhere inside the border.
  *
- * <p>One of the two events reworked for normal terrain. RuinRun places its drop at
- * {@code getHighestBlockAt(x, z) + 1} on a superflat world, where the surface is a constant and
- * that is always correct. On generated terrain the same call lands the crate in the sea, in the
- * canopy of a tree, or on a one-block spire - often enough to be the thing players notice.
+ * <p>The obvious placement is {@code getHighestBlockAt(x, z) + 1}, and on a superflat world that is
+ * always correct. On generated terrain it lands the crate in the sea, in the canopy of a tree, or
+ * on a one-block spire - often enough to be the thing players notice.
  *
- * <p>Placement now goes through {@code Terrain}, which resolves the column ignoring leaves,
+ * <p>So placement goes through {@code Terrain}, which resolves the column ignoring leaves,
  * rejects liquid and unstable footing, and samples uniformly by area so drops do not cluster near
  * the hub. If nothing standable can be found the drop is <em>skipped</em> rather than forced: a
  * crate at the bottom of the ocean is worse than no crate.
  *
- * <p>Note which blocks are tracked and which are not. The marker beam is tracked, so it is removed
- * when the event ends - it is scenery this event imposed. The chest is deliberately <em>not</em>
+ * <p>Note which blocks are tracked and which are not. The marker (a glowstone block under the
+ * chest, switched by the {@code marker_beam} setting) is tracked, so it is removed when the event
+ * ends - it is scenery this event imposed. The chest is deliberately <em>not</em>
  * tracked: someone may be two hundred blocks away and walking toward it, and a crate that
  * evaporates on a timer is worse than a looted chest left standing.
  */
@@ -80,8 +80,8 @@ public final class SupplyDropEvent extends WorldEvent {
         List<ItemStack> items = loot.roll(Math.max(1, config().getInt("rolls", 6)));
         items.forEach(item -> chest.getInventory().addItem(item));
 
-        // Tracked, so it goes when the event does. On generated terrain a chest on the ground is
-        // genuinely hard to spot, which a flat map never has to solve for.
+        // Tracked, so it goes when the event does. A chest on uneven ground is genuinely hard to
+        // spot, so it gets a light under it.
         if (config().getBoolean("marker_beam", true)) {
             // Directly under the chest. One lower is beneath the ground, where nobody sees it.
             setTracked(at.getWorld().getBlockAt(at.getBlockX(), at.getBlockY() - 1, at.getBlockZ()),
@@ -111,6 +111,6 @@ public final class SupplyDropEvent extends WorldEvent {
 
     @Override
     protected void end() {
-        // The beam is restored by the base class. The chest was never tracked, so it stays.
+        // The base class takes the marker away. The chest was never tracked, so it stays.
     }
 }

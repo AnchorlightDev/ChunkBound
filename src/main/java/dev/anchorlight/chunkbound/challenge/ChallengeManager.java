@@ -30,17 +30,22 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Solo, server-wide and timed challenges.
  *
- * <p>Definitions are config-driven; progress lives in a flat file and dies with the world.
+ * <p>Definitions come from {@code challenges.yml}. Progress is saved to a file in the plugin's own
+ * folder, so deleting the world does not clear it; {@link #reset()} does.
  *
- * <p>The one structural difference from RuinRun is that a challenge can be a tier's
- * <strong>stage two</strong>. When a gate challenge completes, the gate is told directly rather
- * than the completion being routed through a generic "goal completed" hook - a gate challenge is
- * a progression dependency and needs to be unambiguous about which tier it belongs to.
+ * <p>A challenge can also be a tier's <strong>stage two</strong>, called a gate challenge here. When
+ * one completes, the gate is told directly rather than through a generic "goal completed" hook: the
+ * border waits on it, so there must be no doubt about which tier it belongs to.
  */
 public final class ChallengeManager {
 
     private static final String KEY_SOLO = "solo_completions";
     private static final String KEY_GOALS = "goals";
+
+    /** How close to the border, in blocks, counts as having reached its edge. */
+    private static final double BORDER_EDGE_MARGIN = 4;
+    /** A full hunger bar, in Minecraft's food points. */
+    private static final int FULL_FOOD_LEVEL = 20;
 
     private final ChunkBoundPlugin plugin;
     private final YamlStore store;
@@ -536,6 +541,7 @@ public final class ChallengeManager {
     public static final class ActiveTimed {
         final Timed definition;
         final long endMillis;
+        /** Who gets paid on success. Left empty, everyone online is paid instead. */
         final Set<UUID> qualified = ConcurrentHashMap.newKeySet();
         int counter;
         boolean failed;
@@ -602,7 +608,7 @@ public final class ChallengeManager {
                 if (!online.isEmpty() && online.stream().allMatch(player ->
                         player.getHealth() >= player.getAttribute(
                                 org.bukkit.attribute.Attribute.MAX_HEALTH).getValue()
-                                && player.getFoodLevel() >= 20)) {
+                                && player.getFoodLevel() >= FULL_FOOD_LEVEL)) {
                     online.forEach(player -> running.qualified.add(player.getUniqueId()));
                     finishTimed(running.definition, true);
                     return;
@@ -629,7 +635,7 @@ public final class ChallengeManager {
                         double distance = Math.max(
                                 Math.abs(player.getLocation().getX() - centre.getX()),
                                 Math.abs(player.getLocation().getZ() - centre.getZ()));
-                        if (distance >= edge - 4) {
+                        if (distance >= edge - BORDER_EDGE_MARGIN) {
                             running.qualified.add(player.getUniqueId());
                             finishTimed(running.definition, true);
                             return;

@@ -16,10 +16,9 @@ import java.util.List;
 /**
  * The Border Shard: a named amethyst shard that opens a {@code SHARD} tier.
  *
- * <p>This is the one piece of the ChunkBound prototype's design worth keeping, and the reason it
- * works is that it is <em>a key, not a currency</em>. One or two open a tier; there is no exchange
- * rate, no stacking discount and no way to grind them. The difficulty curve lives in the resource
- * requirement, so a shard stays a thing you either have or do not.
+ * <p>It is <em>a key, not a currency</em>. One or two open a tier, and there is no exchange rate
+ * between shards and progress. The difficulty curve lives in the resource requirement, so a shard
+ * stays a thing you either have or do not.
  *
  * <p>Identified by a persistent-data tag, never by its display name. A name-matched key is one
  * anvil away from being forged, and the item that opens a border tier is the last thing that should
@@ -42,11 +41,12 @@ public final class BorderShard {
         return key;
     }
 
-    /** Builds a shard. */
+    /** Builds one shard. */
     public ItemStack item() {
         return item(1);
     }
 
+    /** Builds a stack of shards. The name and lore come from {@code messages.yml}. */
     public ItemStack item(int amount) {
         var messages = plugin.messages();
         List<Component> lore = new ArrayList<>();
@@ -93,9 +93,9 @@ public final class BorderShard {
     /**
      * Removes exactly one shard from a player's inventory.
      *
-     * <p>Walks the inventory rather than using {@code removeItem}: a tagged shard is not equal to
-     * a plain amethyst shard, so {@code removeItem} with a freshly built stack can fail to match
-     * and would silently take nothing while the caller believed the shard was consumed.
+     * <p>Walks the inventory rather than using {@code removeItem}, which only matches an identical
+     * item. A shard made before its name or lore was changed in config is still a shard by its tag,
+     * but would not equal a freshly built one, and {@code removeItem} would take nothing.
      *
      * @return true when a shard was found and consumed
      */

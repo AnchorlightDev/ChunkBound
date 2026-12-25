@@ -12,19 +12,14 @@ import java.util.List;
 /**
  * Reports what a newly opened ring actually contains.
  *
- * <p>RuinRun's version of this <em>pastes</em> structures, and it has to: a superflat map has
- * nothing in it, so without intervention every ring beyond the hub is an empty plain and there is
- * nowhere to send anybody.
+ * <p>Despite the class name this is only a <strong>report</strong>: it never places a structure.
+ * ChunkBound runs on a normal world, so new biomes and real structures come into reach on their
+ * own, which is most of the reward for opening a tier. Pasting extra ones in could put two villages
+ * inside each other.
  *
- * <p>ChunkBound runs on a normal world, where that problem does not exist and the fix would be
- * actively harmful - pasting a village on top of terrain that already generated one is how you get
- * two villages inside each other. The expansion is self-rewarding here: new biomes and real
- * structures come into reach on their own, which is most of the reward for opening a tier.
- *
- * <p>So this is kept as a <strong>report</strong> rather than a generator. It tells staff what the
- * new ring opened up, which is genuinely useful for judging whether the tier curve is landing
- * anywhere interesting, and it leaves the hook in place if a future event on a stripped world ever
- * needs the pasting behaviour back.
+ * <p>What it does is tell staff what the new ring opened up, which is useful for judging whether
+ * the tier curve is landing anywhere interesting. A world with no structures of its own, such as a
+ * superflat one, would need something here that actually builds them.
  */
 public final class StructureGuarantee {
 
@@ -76,6 +71,7 @@ public final class StructureGuarantee {
             try {
                 result = world.locateNearestStructure(hub, structure, searchRadius, false);
             } catch (RuntimeException ex) {
+                // Only a report, so one failed lookup should not stop the tier opening.
                 continue;
             }
             if (result == null) {

@@ -18,7 +18,7 @@ import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * A wave of mobs spawned in a ring around the players.
+ * A wave of mobs, spawned in a ring around each player in the overworld.
  *
  * <p>Spawn points are validated through {@code Terrain}, so a wave near a cliff or a lake does not
  * put half of itself inside stone or drown it on arrival. Points that fail are skipped rather than
@@ -83,7 +83,7 @@ public final class MobWaveEvent extends WorldEvent {
         sound("sound", "entity.zombie.ambient");
         plugin.getLogger().info("Mob wave: " + placed + " mob(s) spawned.");
 
-        // Despawns whatever is left, so an uncleared wave does not linger for the whole event.
+        // Removes whatever is left, so an uncleared wave does not stand around for days.
         track(Bukkit.getScheduler().runTaskLater(plugin, this::finish,
                 Math.max(600L, config().getLong("cleanup_seconds", 900) * 20L)));
     }

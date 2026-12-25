@@ -25,9 +25,9 @@ public enum StageTwo {
     BOSS,
 
     /**
-     * Start a second goal or timed challenge. Completing it opens the border.
+     * Start a server goal or a timed challenge. Completing it opens the border.
      *
-     * <p>Requires {@code challenge} on the tier, naming a server goal or timed challenge.
+     * <p>Requires {@code challenge} on the tier, naming one defined in {@code challenges.yml}.
      */
     CHALLENGE,
 
@@ -37,7 +37,7 @@ public enum StageTwo {
      * <p>The shard is the key that turns the lock, not a currency: the number required stays at one
      * or two, and the difficulty curve is carried by the resource requirement instead. A shard tier
      * can stall if nobody is holding one, so it has an anti-deadlock valve - see
-     * {@code GateManager}.
+     * {@link GateManager#checkShardValve}.
      */
     SHARD;
 

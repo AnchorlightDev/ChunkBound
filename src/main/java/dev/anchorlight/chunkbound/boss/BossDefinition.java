@@ -11,17 +11,19 @@ import java.util.List;
  * a set of continuous auras, and a bossbar. Everything else is theming, so the definition stays
  * thin and the behaviour lives in {@link BossInstance}.
  *
- * <p>RuinRun keys behaviour off a {@code BossKind} enum with a hard-coded spawn and ability method
- * per kind, which means a new boss is a code change. ChunkBound composes instead: the base mobs,
- * the abilities and the auras are all named in config, so a new gate boss is a config entry. That
- * is a step toward the ability registry the prototype's README described and neither repo ever
- * built - short of a registry, but enough that the deferred work has somewhere to land.
+ * <p>The obvious alternative is an enum of boss kinds with a hard-coded spawn and ability method for
+ * each, but then every new boss is a code change. Bosses are composed instead: the base mobs, the
+ * abilities and the auras are all named in config, so a new gate boss is a config entry. Only a
+ * brand new kind of ability or aura needs code.
  *
- * @param members    the base mobs to spawn. More than one makes a pack that shares a health pool.
+ * @param members    the base mobs to spawn. More than one makes a pack, which shares a health pool
+ *                   unless config says otherwise.
  * @param abilities  fired together on the ability timer
  * @param auras      applied continuously to players in {@code auraRadius}
  * @param sharedPool when true the pack shares one health pool, so damage to any member counts
  *                   against all of them and the bossbar tracks the total
+ * @param raw        this boss's own config section, for the settings not broken out above
+ *                   ({@code pull_radius}, {@code max_guards}, sounds and so on)
  */
 public record BossDefinition(String id,
                              String displayName,

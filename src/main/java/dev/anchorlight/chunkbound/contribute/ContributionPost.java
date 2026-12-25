@@ -1,6 +1,7 @@
 package dev.anchorlight.chunkbound.contribute;
 
 import dev.anchorlight.chunkbound.ChunkBoundPlugin;
+import dev.anchorlight.chunkbound.tier.GateState;
 import dev.anchorlight.chunkbound.tier.Requirement;
 import dev.anchorlight.stonelib.display.Bars;
 import dev.anchorlight.stonelib.message.Sprites;
@@ -13,23 +14,28 @@ import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.StringJoiner;
 
 /**
  * Hand-ins, and the feedback that makes one feel like it landed.
  *
- * <p>Split out from {@link ContributionManager} on purpose: the manager owns the ledger and the
- * arithmetic, this owns the player-facing half - what gets said, what gets played, and where the
- * post is. The manager never touches an inventory or sends a message, so it stays testable and can
- * equally be driven by a command or a staff override.
+ * <p>Split out from {@link ContributionManager} on purpose: the manager owns the ledger, the
+ * arithmetic and the server-wide announcements, while this owns one player's hand-in - what they
+ * are told, what they hear, and where the post is. {@link ContributionManager#contribute} never
+ * touches an inventory or messages the contributor, which keeps the arithmetic testable.
  */
 public final class ContributionPost {
 
     private static final String KEY_POST = "contribution_post";
+
+    /** How many materials a one-line summary names before it says "and N more". */
+    private static final int MAX_SUMMARY_NEEDS = 4;
 
     private final ChunkBoundPlugin plugin;
     private final YamlStore store;
@@ -88,8 +94,8 @@ public final class ContributionPost {
         if (block.getType() == wanted) {
             return false;
         }
-        // Only replace air or something that has clearly taken its place. Refusing to overwrite a
-        // chest somebody put there deliberately is worth the one case it misses.
+        // Only fill air, or swap out the default barrel when hub.post_material has been changed.
+        // Anything else, a chest for example, may have been put there on purpose.
         if (!block.getType().isAir() && block.getType() != Material.BARREL) {
             plugin.getLogger().warning("The contribution post at " + describe(post) + " is a "
                     + block.getType() + ", not a " + wanted + ". Left alone - move the post with"
@@ -110,6 +116,7 @@ public final class ContributionPost {
                 && post.getBlockZ() == location.getBlockZ();
     }
 
+    /** {@code world,x,y,z}, the format {@link #parse} reads back. */
     private static String serialise(Location location) {
         return location.getWorld().getName() + "," + location.getBlockX() + ","
                 + location.getBlockY() + "," + location.getBlockZ();
@@ -175,7 +182,7 @@ public final class ContributionPost {
         if (!result.acceptedAnything()) {
             return;
         }
-        player.getInventory().removeItem(new org.bukkit.inventory.ItemStack(material, result.accepted()));
+        player.getInventory().removeItem(new ItemStack(material, result.accepted()));
         payPoints(player, result.accepted());
         confirm(player, Map.of(material, result.accepted()));
         finishIfFull(result.filledTier());
@@ -204,10 +211,10 @@ public final class ContributionPost {
     /**
      * Contributing pays a small amount per unit.
      *
-     * <p>Decided yes, deliberately: the community bar is the headline, and a grind tier would
-     * otherwise leave individual progression completely dead for as long as it takes to fill. Kept
-     * small so that the bulk of the value still arrives with the tier payout, which is what keeps
-     * it a shared effort rather than a private one.
+     * <p>The community bar is the headline, but without this a grind tier would leave individual
+     * progression completely dead for as long as it takes to fill. Kept small so that the bulk of
+     * the value still arrives with the tier payout, which is what keeps it a shared effort rather
+     * than a private one.
      */
     private void payPoints(Player player, int units) {
         double perUnit = plugin.configs().tiers().getDouble("contribute.points_per_unit", 0.1);
@@ -270,8 +277,7 @@ public final class ContributionPost {
         if (!plugin.shards().is(player.getInventory().getItemInMainHand())) {
             return;
         }
-        if (plugin.gates().stageTwoState()
-                != dev.anchorlight.chunkbound.tier.GateState.SHARD_AWAITED) {
+        if (plugin.gates().stageTwoState() != GateState.SHARD_AWAITED) {
             plugin.messages().sendNamed(player, "shard.not_wanted");
             Sounds.toPlayer(player, plugin.configs().tiers()
                     .getString("contribute.rejected_sound", "block.note_block.bass"), 0.6f, 0.8f);
@@ -290,17 +296,14 @@ public final class ContributionPost {
                 .getString("shard.used_sound", "block.beacon.power_select"), 1.0f, 1.0f);
     }
 
-    /** A short list of what is still wanted, for the "that is not needed" message. */
     /**
-     * The same summary as {@link #wantedSummary()}, with real inventory sprites in it.
+     * A short list of what is still wanted, with real inventory sprites in it, for the "that is not
+     * needed" message.
      *
      * <p>"673x Cobblestone, 388x Oak Log, 169x Coal, 48x Iron Ingot" is four near-identical grey
      * words and four numbers; a player reads it one word at a time. With the icons in it the same
      * line is read at a glance, because the icon is the thing they are actually looking for in
      * their own inventory.
-     *
-     * <p>The plain-text version is kept rather than replaced: it is what the console and the
-     * status command want, and a sprite in a log file is a mojibake.
      */
     public Component wantedIcons() {
         List<Requirement.Need> outstanding = plugin.contributions().outstandingNeeds();
@@ -310,8 +313,9 @@ public final class ContributionPost {
         Component out = Component.empty();
         int shown = 0;
         for (Requirement.Need need : outstanding) {
-            if (shown >= 4) {
-                out = out.append(Component.text(", and " + (outstanding.size() - 4) + " more"));
+            if (shown >= MAX_SUMMARY_NEEDS) {
+                out = out.append(Component.text(
+                        ", and " + (outstanding.size() - MAX_SUMMARY_NEEDS) + " more"));
                 break;
             }
             if (shown > 0) {
@@ -325,7 +329,7 @@ public final class ContributionPost {
         return out;
     }
 
-    /** The plain-text summary, for the console, the status command and anywhere a sprite cannot go. */
+    /** The same list as {@link #wantedIcons()} in plain text, for anywhere a sprite cannot go. */
     public String wantedSummary() {
         List<Requirement.Need> outstanding = plugin.contributions().outstandingNeeds();
         if (outstanding.isEmpty()) {
@@ -334,17 +338,21 @@ public final class ContributionPost {
         StringJoiner joiner = new StringJoiner(", ");
         int shown = 0;
         for (Requirement.Need need : outstanding) {
-            if (shown++ >= 4) {
-                joiner.add("and " + (outstanding.size() - 4) + " more");
+            if (shown >= MAX_SUMMARY_NEEDS) {
+                joiner.add("and " + (outstanding.size() - MAX_SUMMARY_NEEDS) + " more");
                 break;
             }
             joiner.add(plugin.contributions().outstanding(need.material())
                     + "x " + friendly(need.material()));
+            shown++;
         }
         return joiner.toString();
     }
 
-    /** Every outstanding line, for {@code /contribute} with no arguments. */
+    /**
+     * One progress line per material the tier asks for, finished ones included. Shown by
+     * {@code /contribute} with no arguments.
+     */
     public List<String> wantedLines() {
         List<String> out = new ArrayList<>();
         for (Requirement.Need need : plugin.contributions().lockedRequirement().needs()) {
@@ -360,14 +368,9 @@ public final class ContributionPost {
         return out;
     }
 
-    /** {@code OAK_LOG} as {@code Oak Log}. */
     /**
-     * The material as a sprite plus its name, for a list a player has to scan.
-     *
-     * <p>"673x Cobblestone, 388x Oak Log, 169x Coal, 48x Iron Ingot" is four near-identical grey
-     * words and four numbers, and a player reads it word by word. The same line with the actual
-     * inventory icons in it is read at a glance, because the icon is the thing they are looking
-     * for in their hotbar.
+     * The material as a sprite plus its name, for a list a player has to scan. See
+     * {@link #wantedIcons()} for why the sprite helps.
      *
      * <p>Falls back to the plain name on its own when a sprite does not resolve - which the server
      * cannot detect, so the fallback is the client's, not ours.
@@ -376,8 +379,9 @@ public final class ContributionPost {
         return Sprites.labelled(material);
     }
 
+    /** {@code OAK_LOG} as {@code Oak Log}. */
     public static String friendly(Material material) {
-        String[] words = material.name().toLowerCase(java.util.Locale.ROOT).split("_");
+        String[] words = material.name().toLowerCase(Locale.ROOT).split("_");
         StringBuilder out = new StringBuilder();
         for (String word : words) {
             if (word.isEmpty()) {

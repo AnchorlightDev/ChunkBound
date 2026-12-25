@@ -37,12 +37,11 @@ import java.util.UUID;
  * So three kinds of thing are tracked here and unwound on {@link #stop()}: scheduled tasks,
  * spawned entities, and <em>placed blocks</em>.
  *
- * <p><strong>The block tracking is the ChunkBound-specific part.</strong> RuinRun's equivalent
- * tracks tasks and entities but demolishes structures by clearing a cuboid, which is correct on a
- * superflat map where the only thing inside that cuboid is what the event put there. On generated
- * terrain the same clear removes the hillside the structure was built into, and anything a player
- * built nearby. Recording each block that was actually changed, and restoring exactly those, is
- * the difference between a demolition and a crater.
+ * <p><strong>Why blocks are tracked one by one.</strong> The simple way to demolish a structure is
+ * to clear the box it stood in. That only works on an empty, flat map. On generated terrain it
+ * also removes the hillside the structure was built into, and anything a player built nearby.
+ * Recording each block that was actually changed, and restoring exactly those, is the difference
+ * between a demolition and a crater.
  */
 public abstract class WorldEvent {
 
@@ -59,6 +58,12 @@ public abstract class WorldEvent {
                     block.getState() instanceof TileState tile ? tile : null);
         }
     }
+
+    /**
+     * How far inside the border placements stay, so nothing lands on the ring itself. Must match
+     * the inset {@code Terrain.randomInsideBorder} applies.
+     */
+    private static final double BORDER_INSET = 6.0;
 
     protected final ChunkBoundPlugin plugin;
     protected final String id;
@@ -103,7 +108,9 @@ public abstract class WorldEvent {
      * Starts the event.
      *
      * @param where where it should happen, or null to let the event choose
-     * @return false when it was already running, is disabled, or failed to start
+     * @return false when it was already running, is disabled, or threw while starting. An event that
+     *         declines on its own (nowhere to land, say) stops itself and still returns true, so
+     *         check {@link #running()} to know whether it is really under way.
      */
     public final boolean start(Location where) {
         if (running || !enabled()) {
@@ -139,8 +146,17 @@ public abstract class WorldEvent {
         }
     }
 
+    /**
+     * Sets the event going. Call {@link #stop()} and return to decline.
+     *
+     * @param where where it should happen, or null to choose
+     */
     protected abstract void begin(Location where);
 
+    /**
+     * Undoes whatever the base class does not track, such as a forced time of day. Tasks, entities
+     * and tracked blocks are cleaned up straight after this returns.
+     */
     protected abstract void end();
 
     // -------------------------------------------------------------- utilities
@@ -189,7 +205,7 @@ public abstract class WorldEvent {
     /**
      * Changes a block, remembering what was there.
      *
-     * <p>Use this for every block an event writes. {@link #restoreBlocks()} then puts the world
+     * <p>Use this for every block that should be undone when the event ends. {@link #restoreBlocks()} then puts the world
      * back exactly, including the terrain the structure was built into.
      */
     protected void setTracked(Block block, Material material) {
@@ -217,8 +233,8 @@ public abstract class WorldEvent {
     /**
      * Puts every tracked block back as it was, newest first.
      *
-     * <p>Reverse order matters: a block that was overwritten twice restores through its own
-     * history rather than to whatever the first write happened to see.
+     * <p>Reverse order matters: a block that was overwritten twice has two entries, and only the
+     * older one holds the original. Going newest first means the original is written last.
      */
     protected void restoreBlocks() {
         int restored = 0;
@@ -269,9 +285,9 @@ public abstract class WorldEvent {
      * the one-chunk starting ring the usable radius is 2, so a {@code min_distance_from_hub} of 32
      * clamps to 2 and every placement lands two blocks from the middle of the hub.
      *
-     * <p>Which is how a meteor cratered spawn and set the platform on fire. Nothing threw, nothing
-     * logged - the event did exactly what it was told, and what it was told had quietly become
-     * "land on the hub".
+     * <p>Without this check a meteor once cratered spawn and set the platform on fire. Nothing
+     * threw and nothing was logged - the event did exactly what it was told, and what it was told
+     * had quietly become "land on the hub".
      *
      * <p>So an event that needs room has to ask for it rather than assume the keep-out held. The
      * honest answer early on is that there is nowhere to put it, and it should decline.
@@ -284,8 +300,7 @@ public abstract class WorldEvent {
         if (world == null) {
             return false;
         }
-        // The same inset Terrain applies, so a placement never lands on the ring itself.
-        double usable = world.getWorldBorder().getSize() / 2.0 - 6.0;
+        double usable = world.getWorldBorder().getSize() / 2.0 - BORDER_INSET;
         return usable >= minFromHub + footprint;
     }
 

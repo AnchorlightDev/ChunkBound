@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * What a tier asks the community to hand in, as a weighted mix of materials across dimensions.
@@ -104,11 +105,12 @@ public record Requirement(List<Need> needs) {
     /**
      * Resolves the authored requirement into the one players will actually contribute against.
      *
-     * @param reachable      the dimensions the server has actually reached. Needs from anywhere
-     *                       else are dropped, so nobody is asked for netherrack before a portal
-     *                       has been lit.
-     * @param populationScale multiplier applied to every amount, from the tier's population
-     *                       scaling. Applied once, here, so the bar cannot move under players.
+     * @param reachable       the dimensions the server has actually reached. Needs from anywhere
+     *                        else are dropped, so nobody is asked for netherrack before a portal
+     *                        has been lit.
+     * @param populationScale multiplier applied to every amount: the tier's population scaling
+     *                        times the global {@code requirement_multiplier}. Applied once, here,
+     *                        so the bar cannot move under players.
      * @return the locked requirement; never null, but may be empty if every need was gated out
      */
     public Requirement lock(Set<Dimension> reachable, double populationScale) {
@@ -125,7 +127,7 @@ public record Requirement(List<Need> needs) {
         return new Requirement(locked);
     }
 
-    /** Flattens to {@code MATERIAL -> amount} for persistence. */
+    /** {@code MATERIAL -> {amount, dimension}} for persistence. Read back by {@link #fromSection}. */
     public Map<String, Object> toMap() {
         Map<String, Object> out = new LinkedHashMap<>();
         for (Need need : needs) {
@@ -147,7 +149,7 @@ public record Requirement(List<Need> needs) {
      * requirement would quietly collapse to almost nothing on the first restart.
      */
     public static Requirement fromSection(ConfigurationSection section,
-                                          java.util.function.Consumer<String> onWarning) {
+                                          Consumer<String> onWarning) {
         List<Need> needs = new ArrayList<>();
         if (section == null) {
             return empty();

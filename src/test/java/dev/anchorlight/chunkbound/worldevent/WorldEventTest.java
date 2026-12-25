@@ -28,8 +28,8 @@ import static org.mockito.Mockito.when;
  * becoming a crater.
  *
  * <p>The block tracking is the ChunkBound-specific part of this class and the part worth pinning
- * down. RuinRun demolishes its tower by clearing a cuboid, which is exactly right on a superflat
- * map and would take the hillside plus any nearby player builds on generated terrain.
+ * down. Clearing a whole box of blocks would be simpler, but on natural terrain it would take the
+ * hillside and any nearby player builds with it.
  */
 class WorldEventTest {
 

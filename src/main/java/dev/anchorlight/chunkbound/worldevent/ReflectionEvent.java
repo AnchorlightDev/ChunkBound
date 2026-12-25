@@ -55,14 +55,14 @@ import java.util.UUID;
  * damaged by anyone else. That keeps the event personal and stops a strong player from clearing
  * the field for everybody.
  *
- * <p>This event is why the original build targeted Paper 1.21.9 as a floor - the mannequin entity
- * arrived in snapshot 25w36a. ChunkBound runs on 26.2, so that floor is cleared with room to
- * spare, but the requirement is worth remembering if the platform is ever moved back.
+ * <p>The mannequin entity arrived in Minecraft 1.21.9, so this event cannot run on anything older.
+ * ChunkBound builds against 26.2, well past that, but it matters if the plugin is ever
+ * backported.
  *
  * <h2>The dark</h2>
  *
- * <p>Optionally the window runs in forced night with Darkness on everyone. A reflection is a
- * silhouette wearing your own skin, and in daylight you can see at a glance that it is one -
+ * <p>Optionally the window runs in forced night with Darkness on everyone being hunted. A
+ * reflection is a silhouette wearing your own skin, and in daylight you can see at a glance that it is one -
  * which is the whole tension of the thing gone in the first second. In the dark it is a shape
  * moving toward you that looks like a player, and you have to decide what it is.
  *
@@ -159,8 +159,8 @@ public final class ReflectionEvent extends WorldEvent {
      *
      * <p>Captured before anything is changed - see the note on the class. The Darkness is applied
      * as a short effect on a refreshing loop rather than one long one, again as fog does it: a
-     * single effect covering the whole window survives a death and a bucket of milk, and would
-     * outlast the event if the window ended early.
+     * single effect covering the whole window could be shed by dying or drinking milk, and would
+     * outlast the event for anyone who logged out before it ended.
      */
     private void applyDark(World world) {
         if (!config().getBoolean("dark.enabled", true)) {
@@ -294,27 +294,26 @@ public final class ReflectionEvent extends WorldEvent {
     /**
      * On solid ground, close by, and in front of the player where possible.
      *
-     * <p>Reworked for generated terrain: RuinRun takes {@code getHighestBlockAt} and trusts it,
-     * which on a flat plain is always ground and here is just as likely to be a treetop or the
-     * surface of a lake. Candidates are validated through {@code Terrain}, and if none of them are
-     * standable the player simply gets no reflection this window - better than one that spawns
-     * inside a hillside and never arrives.
+     * <p>{@code getHighestBlockAt} alone is not enough on generated terrain: the highest block is
+     * just as likely to be a treetop or the surface of a lake as ground. Candidates are validated
+     * through {@code Terrain}, and if none of them are standable the player simply gets no
+     * reflection this window - better than one that spawns inside a hillside and never arrives.
      */
     private Location pickSpawn(Player player) {
         World world = player.getWorld();
         double min = config().getDouble("spawn_distance_min", 8.0);
         double max = Math.max(min, config().getDouble("spawn_distance_max", 15.0));
-        Location eye = player.getLocation();
+        Location from = player.getLocation();
 
         Location fallback = null;
         for (int attempt = 0; attempt < 16; attempt++) {
             // First few attempts stay within the player's field of view, then open to any bearing.
             double bearing = attempt < 6
-                    ? Math.toRadians(eye.getYaw()) + (random.nextDouble() - 0.5) * 1.2
+                    ? Math.toRadians(from.getYaw()) + (random.nextDouble() - 0.5) * 1.2
                     : random.nextDouble() * Math.PI * 2;
             double distance = min + random.nextDouble() * (max - min);
-            int x = (int) Math.round(eye.getX() - Math.sin(bearing) * distance);
-            int z = (int) Math.round(eye.getZ() + Math.cos(bearing) * distance);
+            int x = (int) Math.round(from.getX() - Math.sin(bearing) * distance);
+            int z = (int) Math.round(from.getZ() + Math.cos(bearing) * distance);
 
             Location candidate = Terrain.surface(world, x, z);
             if (candidate == null || !Terrain.standable(candidate)
@@ -549,7 +548,8 @@ public final class ReflectionEvent extends WorldEvent {
     }
 
     /**
-     * Removes every mannequin carrying our key, anywhere in the world.
+     * Removes every mannequin carrying our key from the loaded chunks of every world. One in an
+     * unloaded chunk is caught by {@code StraySweeper} when that chunk loads.
      *
      * <p>Run on enable as well as on close, so a crash mid-window cannot leave a field of
      * red-armoured players standing around in the morning.

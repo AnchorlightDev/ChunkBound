@@ -31,20 +31,19 @@ import java.util.Random;
  * pouring out of the base. A spawner at the top is the objective; breaking it ends the event and
  * collapses the tower.
  *
- * <p>The defences are all vanilla. Enchanted bows do the work for free: Flame skeletons to
- * pressure the climb, and Punch skeletons on the landings, because being punted off a climb turns
- * every hit into a fall - that is the mechanic the whole tower is built around.
+ * <p>The defences are all vanilla. Enchanted bows do the work for free: each skeleton carries
+ * either Flame, to pressure the climb, or Punch, because being punted off a climb turns every hit
+ * into a fall - that is the mechanic the whole tower is built around.
  *
- * <h2>The normal-world change</h2>
+ * <h2>Taking it down again</h2>
  *
- * <p>RuinRun builds this on a flat plain and demolishes it by clearing a cuboid, which is exactly
- * right when the only thing inside that cuboid is the tower. On generated terrain the same clear
+ * <p>The simple demolition is to clear the box the tower stands in. On generated terrain that also
  * takes the hillside the tower was built into, any trees around it, and anything a player had
  * built nearby - and it does so at the most celebratory moment of the event.
  *
  * <p>So every block is placed through {@code setTracked}, and the collapse restores precisely
- * those and nothing else. The structure-file paste from RuinRun is dropped for the same reason:
- * a pasted schematic cannot be unwound block by block, so it cannot be demolished safely here.
+ * those and nothing else. That is also why the tower is built in code rather than pasted from a
+ * structure file: a paste does not go through {@code setTracked}, so it could not be undone.
  */
 public final class SpawnerTowerEvent extends WorldEvent {
 
@@ -53,6 +52,7 @@ public final class SpawnerTowerEvent extends WorldEvent {
     private Location base;
     private Location spawnerLocation;
     private int height;
+    /** Half the tower's width: blocks from the centre column out to each wall. */
     private int half;
     private boolean collapsing;
 
@@ -83,8 +83,9 @@ public final class SpawnerTowerEvent extends WorldEvent {
         }
         double minFromHub = config().getDouble("min_distance_from_hub", 50.0);
         // A tower pouring hostiles out on top of the hub is the worst version of this event.
-        if (where == null && !borderHasRoomFor(minFromHub, config().getDouble("radius", 8.0))) {
-            declineForSpace(minFromHub, config().getDouble("radius", 8.0));
+        double footprint = config().getDouble("radius", 8.0);
+        if (where == null && !borderHasRoomFor(minFromHub, footprint)) {
+            declineForSpace(minFromHub, footprint);
             return;
         }
         Location spot = where != null ? where : Terrain.randomInsideBorder(world,
@@ -114,7 +115,7 @@ public final class SpawnerTowerEvent extends WorldEvent {
 
     // ------------------------------------------------------------------ build
 
-    /** A plain square tower with an internal stair climb. Not pretty, but always climbable. */
+    /** A plain square tower: four walls, a roof, and one stair block per level inside. */
     private void buildTower(World world) {
         Material wall = materialOr(config().getString("wall_material", "COBBLESTONE"),
                 Material.COBBLESTONE);
@@ -144,7 +145,10 @@ public final class SpawnerTowerEvent extends WorldEvent {
                 Material.AIR);
     }
 
-    /** One stair per level, walking the inside wall, so the tower is a spiral climb. */
+    /**
+     * One stair per level, against a different inside wall each time, so the climb winds upward.
+     * After each lap of the four walls the position along the wall shifts by one block.
+     */
     private void placeClimbStep(World world, int y, Material stair, int level) {
         int side = level % 4;
         int offset = (level / 4) % Math.max(1, half * 2 - 1) - (half - 1);
@@ -209,9 +213,9 @@ public final class SpawnerTowerEvent extends WorldEvent {
         if (alive >= cap) {
             return;
         }
-        int perTick = Math.max(1, config().getInt("mobs_per_spawn", 3));
-        for (int i = 0; i < perTick; i++) {
-            // Ground mobs pour out of the base; archers sit on the landings up the climb.
+        int perSpawn = Math.max(1, config().getInt("mobs_per_spawn", 3));
+        for (int i = 0; i < perSpawn; i++) {
+            // Ground mobs pour out of the base; archers appear at a random height up the shaft.
             boolean archer = random.nextDouble() < config().getDouble("archer_chance", 0.45);
             int y = archer ? 2 + random.nextInt(Math.max(1, height - 3)) : 1;
             Location spot = base.clone().add(random.nextInt(3) - 1, y, random.nextInt(3) - 1);
@@ -335,7 +339,7 @@ public final class SpawnerTowerEvent extends WorldEvent {
 
     @Override
     protected void end() {
-        // The base restores every tracked block, which is the demolition. A reload mid-event
+        // The base class restores every tracked block, which is the demolition. A reload mid-event
         // therefore also removes a half-built tower rather than leaving one nobody can finish.
         base = null;
         spawnerLocation = null;

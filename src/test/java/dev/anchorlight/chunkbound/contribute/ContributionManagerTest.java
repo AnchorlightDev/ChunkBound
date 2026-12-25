@@ -28,9 +28,8 @@ import static org.mockito.Mockito.when;
 /**
  * Stage one: the ledger, the lock, and surviving a restart.
  *
- * <p>This is the system with no precedent in RuinRun, and the one whose failure mode is worst -
- * losing contributions is the prototype's signature bug and the thing acceptance test 2 exists to
- * catch.
+ * <p>This is the system whose failure is worst for players: losing what they handed in. The restart
+ * check in DEPLOYMENT.md covers the same thing on a real server.
  */
 class ContributionManagerTest {
 

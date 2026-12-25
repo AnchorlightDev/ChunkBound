@@ -60,7 +60,8 @@ tiers:
     rolls: 4
     sound: "ui.toast.challenge_complete"
     # The main crate route to a shard. Multiplied while the valve is
-    # tripped, and clamped at 1.0 so it can never become a certainty.
+    # tripped (crate_weight_multiplier in tiers.yml). If the result
+    # reaches 1.0, every crate of this tier drops a shard.
     shard_chance: 0.12
     loot:
       - { material: DIAMOND, min: 2, max: 4, weight: 30 }

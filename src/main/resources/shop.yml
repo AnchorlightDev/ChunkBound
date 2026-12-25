@@ -6,17 +6,15 @@
 # ---------------------------------------------------------------------
 # WHAT IS NOT HERE, AND WHY
 #
-# There is no BORDER_EXPANSION entry. RuinRun sells one, capped for the
-# whole event. Here the tier pipeline IS the game, so an entry that
-# buys past it is not a shortcut but a bypass: if one large balance can
-# skip a tier, nobody else has a reason to push the shared bar.
+# Nothing here expands the border. Opening tiers together IS the game,
+# so an entry that buys past one is not a shortcut but a bypass: if one
+# large balance can skip a tier, nobody else has a reason to push the
+# shared bar.
 #
-# There is also no targeted-griefing category. RuinRun's chaos shop
-# lets a hoarded balance be spent ON another player. That works in a
-# scramble; it fights the premise of an event where the entire
-# scoreboard is one shared bar. The conditionally hidden late category
-# is kept - it is a good pacing tool - but what sits behind it is
-# expensive limited-stock gear.
+# There is also nothing for spending a hoarded balance on griefing
+# another player. That fights the premise of an event where everyone is
+# filling one shared bar. The late category hides expensive
+# limited-stock gear instead.
 # ---------------------------------------------------------------------
 #
 # ---------------------------------------------------------------------
@@ -120,6 +118,8 @@ gadgets:
 #   visible_when  optional; late_game, shard_wanted, or tier:N
 #   action        ITEM | SHARD | CRATE | SUPPLY_DROP | SUMMON_BOSS | GADGET
 #   args          action arguments
+#   lore          optional; description lines, MiniMessage
+#   enchantments  optional; enchantment id to level, for ITEM
 #
 # ---------------------------------------------------------------------
 # TIER GATING
@@ -187,8 +187,8 @@ categories:
         material: OBSIDIAN
         amount: 4
         price: 55
-        # Lands the tier before the ladder starts asking for netherrack, so
-        # it appears exactly when it becomes the thing you want.
+        # Unlocks when tier 3 opens, just as tier 4 comes up: the first to
+        # ask for netherrack. It appears exactly when you want it.
         visible_when: "tier:3"
         lore: ["<gray>For the portal you have not built yet."]
       - id: ender_pearls
@@ -239,8 +239,9 @@ categories:
     icon: AMETHYST_SHARD
     menu_slot: 14
     items:
-      # Priced dynamically - the listed price is the base, and the
-      # anti-deadlock valve discounts it when a shard tier stalls.
+      # Charged at shard_price (top of this file), less the anti-deadlock
+      # valve's discount when a shard tier stalls. The price below is only
+      # the crossed-out "was" figure, so keep it equal to shard_price.
       - id: border_shard
         name: "<light_purple>Border Shard"
         icon: AMETHYST_SHARD

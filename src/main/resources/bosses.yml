@@ -4,9 +4,9 @@
 # No boss-plugin dependency. Each boss is one or more vanilla base mobs
 # with cranked attributes, composed abilities on a timer, and a bossbar.
 #
-# COMPOSED, NOT CODED. RuinRun keys behaviour off a hard-coded kind per
-# boss, so a new boss is a code change. Here the members, abilities and
-# auras are all named in config, so a new gate boss is a config entry.
+# COMPOSED, NOT CODED. The members, abilities and auras are all named in
+# config, so a new gate boss is a config entry rather than a code
+# change.
 #
 #   abilities  SUMMON_GUARDS | HEAL_WHILE_GUARDED | PULL_PLAYERS
 #              RETARGET | BLIND_NEARBY | SHOCKWAVE
@@ -48,6 +48,8 @@ pursuit:
 deadlock:
   enabled: true
   soft_timer_seconds: 2400
+  # Applied twice a second: a "tick" here is the boss's own half-second
+  # update, not a server tick.
   step_per_tick: 0.002
   min_damage_output: 0.6
   max_vulnerability: 1.5
@@ -90,6 +92,9 @@ daylight_helmet: IRON_HELMET
 #
 # Players will pillar up, box themselves in, or dig a trench and trap
 # the boss. No single layer covers all of that, so all five are on.
+#
+# A boss can have its own `anti_cheese:` block. It replaces this one
+# completely rather than being merged with it.
 # ---------------------------------------------------------------------
 anti_cheese_defaults:
   no_build_bubble:
@@ -114,7 +119,7 @@ anti_cheese_defaults:
 bosses:
 
   # Tier 1. Deliberately modest - it is the first thing anyone fights,
-  # inside a 48-diameter ring, probably in iron at best.
+  # inside the 16-block starting border, probably in iron at best.
   chunk_warden:
     display_name: "<gray>The Chunk Warden</gray>"
     mob: ZOMBIE
@@ -150,8 +155,8 @@ bosses:
     payout: 45
     killer_bonus: 10
 
-  # Tier 7. Does not move - it drags you to IT. Pursuit is disabled
-  # per-boss because it would be meaningless.
+  # Tier 7. Slow, and does not hunt - it drags you to IT. That is why
+  # pursuit is switched off for this boss.
   the_deep_thing:
     display_name: "<dark_aqua>The Deep Thing</dark_aqua>"
     mob: WARDEN

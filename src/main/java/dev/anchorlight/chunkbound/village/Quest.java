@@ -77,6 +77,10 @@ public final class Quest {
         return mob;
     }
 
+    /**
+     * A fixed destination for a DELIVERY quest. Always null for generated quests: the manager works
+     * out the destination when a player asks, since it may not have been adopted yet.
+     */
     public String destinationVillage() {
         return destinationVillage;
     }
@@ -88,7 +92,7 @@ public final class Quest {
     /**
      * Whether finishing this one also hands over a Border Shard.
      *
-     * <p>A deliberate second source of shards beside crates and the shop. A shard tier that stalls
+     * <p>A deliberate third source of shards beside crates and the shop. A shard tier that stalls
      * has an anti-deadlock valve, but a quest someone can actually go and do is a better answer
      * than waiting for the valve to trip.
      */

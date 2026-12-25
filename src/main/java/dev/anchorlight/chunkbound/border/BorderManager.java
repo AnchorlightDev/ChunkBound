@@ -23,25 +23,21 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>Expansions are <strong>queued</strong>. A second {@code setSize} landing mid-animation
  * overrides the first and the ring visibly snaps instead of gliding, so the next one is held until
- * the current animation finishes. Because the border now moves only on tier completion, this
- * matters less than it did in RuinRun - but two tiers completing close together is exactly the
- * moment the event is at its most dramatic, and a snapped ring there is the most visible possible
- * place to get it wrong.
+ * the current animation finishes. Two tiers completing close together is rare, but it is exactly the
+ * moment the event is at its most dramatic, so it is the worst place to see the ring snap.
  *
- * <h2>Two deliberate departures from RuinRun</h2>
+ * <h2>Two deliberate choices</h2>
  *
- * <p><strong>The minimum diameter is configurable and defaults low.</strong> RuinRun hard-codes
- * {@code MIN_DIAMETER = 48} because border rendering degrades badly below it, and silently clamps
- * anything smaller. ChunkBound starts at a single chunk, so a silent clamp would quietly turn the
- * premise of the event into a lie. The floor is config-driven, defaults to 16, and a diameter below
- * the rendering threshold is warned about once at startup rather than corrected behind your back.
- * <em>This needs to be looked at in game before the event</em> - the warning tells you it may look
- * wrong, not that it does.
+ * <p><strong>The minimum diameter is configurable and defaults low.</strong> The vanilla border
+ * renders poorly below about 48 blocks, so clamping to 48 would be the easy fix. But ChunkBound
+ * starts at a single chunk, and a silent clamp would quietly break the premise of the event. So the
+ * floor comes from config, defaults to 16, and a diameter below the rendering threshold is warned
+ * about once rather than corrected behind your back. <em>This needs to be looked at in game before
+ * the event</em> - the warning tells you it may look wrong, not that it does.
  *
- * <p><strong>There is no purchased expansion.</strong> RuinRun sells one. Here the tier pipeline is
- * the entire game, so an entry that buys past it is not a shortcut but a bypass: if one large
- * balance can skip a tier, nobody else has a reason to push the shared bar. Dropped rather than
- * capped.
+ * <p><strong>The shop does not sell border expansions.</strong> The tier pipeline is the entire
+ * game, so an entry that buys past it is not a shortcut but a bypass: if one large balance can skip
+ * a tier, nobody else has a reason to push the shared bar.
  */
 public final class BorderManager {
 
@@ -53,6 +49,11 @@ public final class BorderManager {
 
     /** A hard floor, only to stop a zero or negative diameter reaching the server. */
     private static final double ABSOLUTE_MIN = 1.0;
+
+    /** Two diameters closer than this, in blocks, count as the same size. */
+    private static final double SIZE_TOLERANCE = 0.5;
+
+    private static final long TICKS_PER_SECOND = 20L;
 
     private final ChunkBoundPlugin plugin;
     private final Deque<Double> queue = new ArrayDeque<>();
@@ -85,9 +86,8 @@ public final class BorderManager {
     /**
      * Applies the floor, and warns once if the result is small enough to render poorly.
      *
-     * <p>Unlike RuinRun's equivalent this does not quietly raise a small border to 48. A one-chunk
-     * start that silently became a three-chunk start would be a lie told by the plugin about its
-     * own headline mechanic.
+     * <p>It does not quietly raise a small border to the rendering threshold. A start advertised as
+     * one chunk that silently became 3x3 chunks would undercut the event's headline mechanic.
      */
     private double clamp(double diameter) {
         double floor = minimumDiameter();
@@ -147,7 +147,7 @@ public final class BorderManager {
         WorldBorder border = world.getWorldBorder();
         Location hub = plugin.hubLocation();
         border.setCenter(hub == null ? world.getSpawnLocation() : hub);
-        if (Math.abs(border.getSize() - starting) > 0.5) {
+        if (Math.abs(border.getSize() - starting) > SIZE_TOLERANCE) {
             border.setSize(starting);
             plugin.getLogger().info("Pre-event hold: border pinned to tier 0 (" + starting + ").");
         }
@@ -160,22 +160,23 @@ public final class BorderManager {
      * correction rather than an expansion: no animation, no announcement.
      *
      * <p>It corrects in <strong>both</strong> directions, and the downward case is the one that
-     * matters. A border wider than the ladder entitles cannot happen through any path the plugin
-     * owns, so it means the plugin never got to set it - a world swapped underneath a surviving
-     * {@code state.yml}, a {@code level.dat} reset, or an earlier boot where the overworld was not
-     * loaded when {@link #applyStartingBorder()} ran. The old version only ever raised the border,
-     * so that server spent the whole event at the vanilla 59,999,968 with the headline mechanic
-     * simply absent, and the console said nothing about it.
+     * matters. Nothing but a staff override ({@link #manualSet}) makes the border wider than the
+     * ladder entitles, so a border that is too wide usually means the plugin never got to set it: a
+     * world swapped underneath a surviving {@code state.yml}, a {@code level.dat} reset, or an
+     * earlier boot where the overworld was not loaded when {@link #applyStartingBorder()} ran. Left
+     * alone, the whole event would run at the vanilla default of 59,999,968 blocks, which is no
+     * border at all.
      *
-     * <p>Tier 0 is the other half of that hole: with no tiers opened yet there is still an
-     * entitlement - the starting diameter - so an empty set is not a reason to skip the check.
+     * <p>An empty set of opened tiers is not a reason to skip the check: the starting diameter is
+     * still an entitlement.
      */
     public void restoreForOpenedTiers(Set<Integer> openedTiers, TierLadder ladder) {
         restoreForOpenedTiers(openedTiers, ladder, true);
     }
 
     /**
-     * As above, for a caller that knows the border may be narrow on purpose.
+     * As {@link #restoreForOpenedTiers(Set, TierLadder)}, for a caller that knows the border may be
+     * narrow on purpose.
      *
      * @param mayWiden false during the endgame collapse
      */
@@ -185,7 +186,7 @@ public final class BorderManager {
         if (world == null) {
             return;
         }
-        // Tier 0 entitles the starting diameter, so this is the floor, not zero.
+        // Before any tier opens, players are still entitled to the starting diameter.
         double entitled = plugin.configs().border().getDouble("starting_diameter", 16.0);
         for (int index : openedTiers) {
             Tier tier = ladder.at(index);
@@ -195,7 +196,7 @@ public final class BorderManager {
         }
         double target = clamp(entitled);
         double current = world.getWorldBorder().getSize();
-        if (Math.abs(current - target) <= 0.5) {
+        if (Math.abs(current - target) <= SIZE_TOLERANCE) {
             return;
         }
         if (current < target) {
@@ -255,9 +256,9 @@ public final class BorderManager {
     /**
      * Staff re-apply: put the border back to what the opened tiers entitle, right now.
      *
-     * <p>Exists because the only other way to recover a border that was never applied was
-     * {@code /chunkbound reset confirm}, which also wipes points, contributions and the ladder -
-     * far too much to pay for a border that is merely the wrong size.
+     * <p>Exists because the alternative, {@code /chunkbound reset confirm}, also wipes points,
+     * contributions and the ladder - far too much to pay for a border that is merely the wrong
+     * size.
      */
     public void reapply(Set<Integer> openedTiers, TierLadder ladder) {
         cancelAnimation();
@@ -278,6 +279,7 @@ public final class BorderManager {
         return animationTask != null;
     }
 
+    /** The diameter the current expansion is heading for, or -1 when none is running. */
     public double animatingTo() {
         return animatingTo;
     }
@@ -288,6 +290,11 @@ public final class BorderManager {
 
     // -------------------------------------------------------------- expansion
 
+    /**
+     * Queues an expansion, starting it now if nothing else is animating.
+     *
+     * @param reason the tier name shown to players in the expansion announcement
+     */
     public void enqueue(double diameter, String reason) {
         if (collapsing) {
             plugin.getLogger().info("Ignoring border expansion to " + diameter
@@ -305,6 +312,7 @@ public final class BorderManager {
         drain();
     }
 
+    /** Starts the next queued expansion, if the ring is not already moving. */
     private void drain() {
         if (expanding() || queue.isEmpty()) {
             return;
@@ -332,11 +340,12 @@ public final class BorderManager {
         announce(target, reason);
         world.getWorldBorder().setSize(target, TimeUnit.SECONDS, seconds);
 
+        // One second longer than the animation, so the next one cannot cut off its end.
         animationTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
             animationTask = null;
             animatingTo = -1;
             drain();
-        }, seconds * 20L + 20L);
+        }, seconds * TICKS_PER_SECOND + TICKS_PER_SECOND);
     }
 
     private void announce(double target, String reason) {
@@ -356,7 +365,7 @@ public final class BorderManager {
                 "diameter", (long) target, "tier", reason);
     }
 
-    /** Staff override. Still animated, so the ring does not snap. */
+    /** Staff override. Animated over {@code seconds}, or applied at once when that is 0 or less. */
     public void manualSet(double diameter, int seconds) {
         World world = world();
         if (world == null) {
@@ -425,8 +434,8 @@ public final class BorderManager {
         collapsing = true;
         long span = Math.max(1, seconds);
         world.getWorldBorder().setSize(target, TimeUnit.SECONDS, span);
-        // Every expansion is announced with a sound; the one contraction in the whole event was
-        // the one thing that happened in silence. The ring closing is the ending starting.
+        // Expansions have a sound, so the one contraction needs its own: it means the ending has
+        // started.
         Sounds.toAll(plugin.configs().border().getString("collapse_sound",
                 "block.end_portal.spawn"), 1.0f, 0.6f);
         plugin.getLogger().info("Border collapse started: " + Math.round(current) + " -> "

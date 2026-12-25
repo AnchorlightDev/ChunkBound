@@ -21,10 +21,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Stage one of every tier: the community hands in materials until the requirement is full.
  *
- * <p>This is the slow collective grind the whole event hangs off, and it is the one substantial
- * system with no precedent in RuinRun - a grep there for sell, deposit, trade or turn-in finds the
- * word only in {@code messages.yml}, never in code. The nearest existing shape is the village fetch
- * quest, which is a fixed all-or-nothing hand-in; this is partial, cumulative and shared.
+ * <p>This is the slow collective grind the whole event hangs off. Unlike a village fetch quest,
+ * which is a fixed all-or-nothing hand-in, this is partial, cumulative and shared.
  *
  * <p>Three properties carry the feel of it:
  *
@@ -141,9 +139,9 @@ public final class ContributionManager {
      * Makes a tier the one taking contributions, resolving and locking its requirement.
      *
      * <p>Idempotent: re-activating the tier that is already active is a no-op, so a restart or a
-     * reconcile cannot wipe banked progress. That matters more than it looks - re-locking would
-     * re-resolve the dimension gate and re-apply population scaling, quietly changing the
-     * requirement under everyone who had already contributed to it.
+     * repeated {@code GateManager.advance} cannot wipe banked progress. That matters more than it
+     * looks - re-locking would re-check which dimensions are reachable and re-apply population
+     * scaling, quietly changing the requirement under everyone who had already contributed to it.
      */
     public void activate(Tier tier) {
         if (tier == null) {
@@ -157,15 +155,15 @@ public final class ContributionManager {
         contributions.clear();
         milestoneAnnounced = 0;
 
+        // Tier scaling is written as a percentage, so 100 means the authored amounts unchanged.
         double populationScale =
                 ScaledTarget.compute(tier.scaling(), plugin.population().peak()) / 100.0;
         /*
-         * The global tuning lever. Sell-price balance on a normal world is the biggest single
-         * unknown in this build - the terrain is the resource supply now, so RuinRun's scarcity
-         * assumptions do not carry over and the authored numbers are a first guess. One
-         * multiplier over every requirement is what makes that guess cheap to correct, and it is
-         * also how a test event runs several expansions inside an hour without rewriting the
-         * ladder.
+         * The global tuning lever. The amounts in tiers.yml come from estimated gathering rates,
+         * and how fast a real server gathers on real terrain is the biggest unknown in the
+         * balance. One multiplier over every requirement makes a wrong estimate cheap to correct,
+         * and it is also how a test event runs several expansions inside an hour without rewriting
+         * the ladder.
          */
         double tuning = Math.max(0.01,
                 plugin.configs().tiers().getDouble("requirement_multiplier", 1.0));
@@ -259,7 +257,7 @@ public final class ContributionManager {
         return lifetime.getOrDefault(player, 0);
     }
 
-    /** Contributors to the active tier, highest first. */
+    /** Everyone's contributions across the whole event, highest first. */
     public List<Map.Entry<UUID, Integer>> leaderboard() {
         List<Map.Entry<UUID, Integer>> rows = new ArrayList<>(lifetime.entrySet());
         rows.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
@@ -281,7 +279,7 @@ public final class ContributionManager {
      *
      * <p>Takes only what is still wanted. The caller is responsible for removing exactly
      * {@link Result#accepted()} from the player's inventory - this method does not touch
-     * inventories, so it can also be driven by a command, a hopper or a staff override.
+     * inventories, so it can also be called where there is none, such as from a test.
      */
     public Result contribute(UUID contributor, Material material, int amount) {
         if (!active() || material == null || amount <= 0) {
@@ -340,8 +338,9 @@ public final class ContributionManager {
      * How many of a material a player is carrying that can actually be handed in.
      *
      * <p>Plain items only, because that is what {@code removeItem} will take. Counting a renamed
-     * stack here credited it without removing it, so one renamed stack filled a whole tier. It also
-     * keeps tagged items, a Border Shard above all, from being swept up as raw material.
+     * stack here would credit it without removing it, so one renamed stack could be handed in over
+     * and over until the tier was full. It also keeps tagged items, a Border Shard above all, from
+     * being swept up as raw material.
      */
     public static int countHeld(Player player, Material material) {
         ItemStack plain = new ItemStack(material);
@@ -357,7 +356,8 @@ public final class ContributionManager {
     // ---------------------------------------------------------------- payout
 
     /**
-     * Pays out when the tier finally opens, and clears the per-tier ledger.
+     * Pays out when stage one fills. Call it before {@link #deactivate}, which clears the record of
+     * who contributed what.
      *
      * <p>Contributors split a pool in proportion to their share; everyone online at completion also
      * takes a smaller flat bonus. Paying only contributors would reward the grind but make a shared
@@ -400,10 +400,9 @@ public final class ContributionManager {
     /**
      * A rising chime as the shared bar fills past a quarter, a half and three quarters.
      *
-     * <p>Stage one is the long part of a tier and the only feedback it had was the bar itself,
-     * which a player carrying cobblestone back and forth is not looking at. A server-wide sound at
-     * the quarters is what makes someone else's hand-in audible - the point of a shared goal is
-     * knowing other people are pushing it.
+     * <p>Stage one is the long part of a tier, and a player carrying cobblestone back and forth is
+     * not looking at the bar. A server-wide sound at the quarters is what makes someone else's
+     * hand-in audible - the point of a shared goal is knowing other people are pushing it.
      *
      * <p>Completion is not a milestone here: {@code payout} already sounds
      * {@code stage_one_complete_sound}, and firing both would double up on the one beat that
@@ -414,7 +413,8 @@ public final class ContributionManager {
             return;
         }
         int percent = (int) Math.floor(fraction() * 100);
-        int reached = percent >= 75 ? 75 : percent >= 50 ? 50 : percent >= 25 ? 25 : 0;
+        // Integer division rounds down to a quarter: 60 / 25 * 25 is 50.
+        int reached = Math.min(75, percent / 25 * 25);
         if (reached <= milestoneAnnounced) {
             return;
         }

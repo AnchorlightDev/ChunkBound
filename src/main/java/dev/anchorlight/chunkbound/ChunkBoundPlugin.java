@@ -24,6 +24,7 @@ import dev.anchorlight.chunkbound.border.BorderManager;
 import dev.anchorlight.chunkbound.tier.DimensionState;
 import dev.anchorlight.chunkbound.tier.GateManager;
 import dev.anchorlight.chunkbound.tier.TierLadder;
+import dev.anchorlight.chunkbound.util.StraySweeper;
 import dev.anchorlight.chunkbound.village.VillageListener;
 import dev.anchorlight.chunkbound.village.VillageManager;
 import dev.anchorlight.chunkbound.world.HubBuilding;
@@ -31,6 +32,7 @@ import dev.anchorlight.chunkbound.world.PortalDecision;
 import dev.anchorlight.chunkbound.world.NetherPortals;
 import dev.anchorlight.chunkbound.world.StartingKit;
 import dev.anchorlight.chunkbound.world.StructureGuarantee;
+import dev.anchorlight.chunkbound.worldevent.WorldEventListener;
 import dev.anchorlight.chunkbound.worldevent.WorldEventManager;
 import dev.anchorlight.stonelib.clock.EventClock;
 import dev.anchorlight.stonelib.display.ProgressBars;
@@ -43,6 +45,8 @@ import dev.anchorlight.stonelib.yaml.YamlStore;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -56,8 +60,9 @@ import java.time.Duration;
  * until the tier's requirement is full, and then one authored stage two - a boss, a challenge, or
  * a Border Shard - actually opens the ring.
  *
- * <p>Nothing persists beyond the event. State lives in flat files next to the plugin and dies with
- * the world: there is deliberately no database and no path back to the main survival server.
+ * <p>Nothing persists beyond the event. State lives in flat files in the plugin's data folder and is
+ * meant to be thrown away with the world: there is deliberately no database, and nothing earned
+ * here is sent to any other server.
  */
 public final class ChunkBoundPlugin extends JavaPlugin {
 
@@ -97,7 +102,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
     private StartingKit startingKit;
     private NetherPortals netherPortals;
     private ChallengeListener challengeListener;
-    private dev.anchorlight.chunkbound.util.StraySweeper strays;
+    private StraySweeper strays;
 
     private BukkitTask upkeepTask;
 
@@ -117,8 +122,8 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         bars = new ProgressBars();
 
         // Three state files rather than one: points churn constantly, challenge progress churns
-        // occasionally, and the gate and portal decisions are written rarely but must never be
-        // lost. Keeping them apart means a corrupt or hand-edited file costs one system.
+        // occasionally, and state.yml holds what must never be lost (opened tiers, the hub, the
+        // portal decision). Keeping them apart means one corrupt file does not cost all three.
         stateStore = new YamlStore(this, "state.yml", STATE_VERSION);
         pointsStore = new YamlStore(this, "points.yml", STATE_VERSION);
         progressStore = new YamlStore(this, "progress.yml", STATE_VERSION);
@@ -191,8 +196,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
             //
             // The hub has to come first and has to succeed: the border is centred on it, and
             // hubLocation() falls back to world spawn, so applying a border before knowing the hub
-            // is real would centre a one-chunk ring on whatever the map gave us - an ocean, in the
-            // case that prompted this.
+            // is real would centre a one-chunk ring on whatever is at world spawn, even open ocean.
             boolean hubReady = hubBuilding.placeIfMissing() || hubBuilding.placed();
             if (hubReady && border.applyStartingBorder()) {
                 markStarted();
@@ -269,14 +273,14 @@ public final class ChunkBoundPlugin extends JavaPlugin {
 
     private void registerListeners() {
         challengeListener = new ChallengeListener(this);
-        strays = new dev.anchorlight.chunkbound.util.StraySweeper(this);
+        strays = new StraySweeper(this);
         var manager = getServer().getPluginManager();
         manager.registerEvents(new PointsListener(this), this);
         manager.registerEvents(challengeListener, this);
         manager.registerEvents(new ContributionListener(this), this);
         manager.registerEvents(new ShopListener(this), this);
         manager.registerEvents(new BossListener(this), this);
-        manager.registerEvents(new dev.anchorlight.chunkbound.worldevent.WorldEventListener(this), this);
+        manager.registerEvents(new WorldEventListener(this), this);
         manager.registerEvents(new VillageListener(this), this);
         manager.registerEvents(strays, this);
         // One listener covers every StoneLib menu the plugin opens, including the shop.
@@ -293,8 +297,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         }
     }
 
-    private void registerCommand(String name, org.bukkit.command.CommandExecutor executor,
-                                 org.bukkit.command.TabCompleter completer) {
+    private void registerCommand(String name, CommandExecutor executor, TabCompleter completer) {
         var command = getCommand(name);
         if (command == null) {
             getLogger().severe("Command /" + name + " is missing from plugin.yml.");
@@ -313,11 +316,12 @@ public final class ChunkBoundPlugin extends JavaPlugin {
      * re-sent.
      */
     private void applyPhaseOnStartup() {
-        // A crash mid-Reflection can leave mannequins standing. Sweep before anything else runs.
+        // A crash during the Reflection world event can leave its mannequins standing. Sweep them
+        // before anything else runs.
         worldEvents.sweepStrays();
-        // And the rest of it: event mobs and bosses are spawned non-despawning on purpose, so a
-        // restart mid-event is the one thing their own cleanup cannot cover. Loaded chunks now;
-        // the listener gets the others as they come in.
+        // Then everything else a crash can leave: event mobs and bosses are spawned non-despawning
+        // on purpose, so a restart mid-event is the one thing their own cleanup cannot cover.
+        // Loaded chunks now; the listener gets the others as they come in.
         strays.sweepLoaded();
 
         if (schedule.preEvent()) {
@@ -334,7 +338,8 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         getLogger().info("LIVE: fast-forwarding to p=" + clock().progressLabel()
                 + " (" + schedule.phase() + ") without replaying announcements.");
         gates.fastForward();
-        // The portal decision is made once, here, and then never again - see PortalDecision.
+        // The portal decision is made once and then remembered, so on most boots this only checks
+        // the portal is still usable - see PortalDecision.
         portal.decideIfNeeded();
     }
 
@@ -408,9 +413,9 @@ public final class ChunkBoundPlugin extends JavaPlugin {
     /**
      * Whether this is the first boot of a new event.
      *
-     * <p>A marker file rather than a config flag: a config flag would be reset by a merge on
-     * reload, and re-running the fresh-start path mid-event would flatten the hub and shrink the
-     * border back to one chunk.
+     * <p>A marker in {@code state.yml} rather than a setting in {@code config.yml}: staff edit and
+     * replace config files, and re-running the fresh-start path mid-event would shrink the border
+     * back to one chunk.
      */
     private boolean isFreshStart() {
         return !stateStore.getBoolean("event.started", false);
@@ -422,7 +427,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         stateStore.save();
     }
 
-    /** Staff reset: clears the marker so the next enable rebuilds the world state. */
+    /** Staff reset: clears the marker so the next enable places the hub and starting border again. */
     public void clearStartedMarker() {
         stateStore.set("event.started", false);
         stateStore.save();
@@ -555,6 +560,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         return startingKit;
     }
 
+    /** The configured Overworld, or null (with a severe log line) when it is not loaded. */
     public World overworld() {
         String name = configs.main().getString("worlds.overworld", "world");
         World world = Bukkit.getWorld(name);
@@ -568,6 +574,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         return netherPortals;
     }
 
+    /** The hub, or world spawn before one is placed. Null only when the Overworld is missing. */
     public Location hubLocation() {
         return hubBuilding == null ? null : hubBuilding.location();
     }

@@ -50,7 +50,7 @@ public final class StartingKit {
             new ItemStack(Material.OAK_SAPLING, 2),
             new ItemStack(Material.BREAD, 8));
 
-    /** Copies, because {@code addItem} may write to the stacks it is given. */
+    /** Copies of {@link #FALLBACK}, because {@code addItem} may write to the stacks it is given. */
     private static List<ItemStack> fallback() {
         return new ArrayList<>(FALLBACK.stream().map(ItemStack::clone).toList());
     }
@@ -70,7 +70,8 @@ public final class StartingKit {
             try {
                 given.add(UUID.fromString(raw));
             } catch (IllegalArgumentException ignored) {
-                // A malformed entry costs one player a duplicate kit, not the whole file.
+                // Skipped on purpose: at worst one player gets a second kit, which is better than
+                // losing the whole list.
             }
         }
         if (!given.isEmpty()) {

@@ -3,15 +3,13 @@
 #
 # ADOPTED, NOT BUILT.
 #
-# RuinRun constructs its villages, and has to: a superflat map is empty,
-# so if the plugin does not build a destination there is no destination.
 # ChunkBound runs on a NORMAL world where villages already generate, so
-# building more would put a village inside a village.
+# building more could put a village inside a village.
 #
 # Instead the plugin FINDS the ones that are there, gives each a name
 # and a questgiver, and leaves the buildings alone.
 #
-# That inversion is what makes villages the reward for expanding.
+# That is what makes villages the reward for expanding.
 # Discovery runs when a tier OPENS and only adopts villages that are
 # actually inside the border - so the content genuinely unlocks with
 # the ring rather than merely being revealed.
@@ -24,8 +22,11 @@ config-version: 1
 
 enabled: true
 
-# How many villages will ever be adopted. A cap, not a target - on a
-# generous map the search would otherwise keep finding more.
+# Discovery stops once this many villages are adopted. A cap, not a
+# target: the search only looks up the village of each type (plains,
+# desert, savanna, snowy, taiga) nearest the hub, so on its own it finds
+# at most five. Staff can add more with /chunkbound villages adopt,
+# which ignores this cap.
 max_villages: 12
 
 # Two villages closer than this are treated as one. Village structures

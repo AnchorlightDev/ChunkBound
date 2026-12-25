@@ -16,7 +16,7 @@ import org.bukkit.inventory.ItemStack;
  * opinion about how much better diamond is than iron <em>for the purpose of deciding who a boss
  * hunts</em>, and that opinion is tied to this event's difficulty curve. A shared library shipping
  * these numbers would be shipping a balance decision that every consumer silently inherits, which
- * is worse than each plugin having its own forty lines.
+ * is worse than each plugin having its own small copy.
  */
 public final class Gear {
 
@@ -24,8 +24,8 @@ public final class Gear {
     }
 
     /**
-     * Armour points, weapon tier and enchantment levels, summed. Always at least 1, so an
-     * unequipped player can still be chosen - just rarely.
+     * Armour material, weapon and enchantment levels, each weighted and then summed. At least 1 for
+     * any player, so an unequipped one can still be chosen - just rarely.
      */
     public static double score(Player player) {
         if (player == null) {
@@ -95,7 +95,10 @@ public final class Gear {
         return 0;
     }
 
-    /** Total enchantment levels, so a Sharpness V iron sword outscores a plain diamond one. */
+    /**
+     * Enchantment levels, with Sharpness and Protection counting double. Enough that a Sharpness V
+     * iron sword outscores a plain diamond one.
+     */
     private static double enchantmentValue(ItemStack item) {
         if (item == null || item.getType() == Material.AIR || !item.hasItemMeta()) {
             return 0;

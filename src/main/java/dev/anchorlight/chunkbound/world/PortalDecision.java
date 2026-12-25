@@ -32,14 +32,14 @@ import java.util.UUID;
  *
  * <p><strong>One coordinate.</strong> Whatever is decided, the chosen coordinate is persisted and
  * <em>everything</em> reads it from here: the frame goal, the validation, the staff commands.
- * RuinRun counts eyes at the fixed {@code portal_room.x/y/z} config coordinate, which is correct
- * only because it always builds its own room. Here, adopting a real stronghold would leave that
- * code watching an empty patch of ground while players light the actual portal somewhere else -
- * the frame goal would never complete and nothing would say why.
+ * Reading {@code portal_room.x/y/z} from config instead would only be right for a room built there.
+ * With a real stronghold adopted, that code would watch an empty patch of ground while players
+ * light the actual portal somewhere else - the frame goal would never complete and nothing would
+ * say why.
  *
- * <p>Player-placed frames are handled separately and need no coordinate at all: the challenge
- * listener fires on end-portal-frame placement anywhere, so a community that builds its own portal
- * still registers.
+ * <p>Frames that players place or put eyes in need no coordinate at all: the challenge listener
+ * reports them wherever they are, so a real stronghold, or a portal the community builds itself,
+ * still counts.
  */
 public final class PortalDecision {
 
@@ -171,8 +171,8 @@ public final class PortalDecision {
      * Searches for the nearest stronghold and returns it only if it is inside the final border.
      *
      * <p>This is a main-thread structure lookup and it can generate chunks, so it is slow - on the
-     * order of seconds on a fresh world. It runs once, at startup, behind the persisted decision,
-     * which is the only reason that is acceptable. The elapsed time is logged so a long hang has
+     * order of seconds on a fresh world. It runs only until a decision has been persisted, which is
+     * the only reason that is acceptable. The elapsed time is logged so a long hang has
      * an explanation in the log rather than looking like a freeze.
      */
     private Location findStronghold(World world, Location hub, double finalRadius) {
@@ -209,7 +209,7 @@ public final class PortalDecision {
         // locateNearestStructure returns the structure origin, not its portal room. Finding the
         // actual portal inside a stronghold is not something the API exposes, so the frames are
         // wherever vanilla put them - which is exactly why the frame goal must not count at a
-        // fixed coordinate. Players light the real portal; the listener notices their frames.
+        // fixed coordinate. Players light the real portal, and onFrameUsed counts their eyes.
         return found;
     }
 
@@ -244,7 +244,7 @@ public final class PortalDecision {
 
     // -------------------------------------------------------------- validation
 
-    /** Startup validation. Logs loudly rather than failing quietly. */
+    /** Checks the chosen portal is usable and reachable. Logs loudly rather than failing quietly. */
     public void validateAndLog() {
         if (!decided()) {
             plugin.getLogger().warning("END ROUTE: undecided. The dragon may be unreachable. "

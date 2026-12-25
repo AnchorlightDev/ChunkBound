@@ -29,7 +29,7 @@ public enum BossAbility {
     /** A short blindness on everyone in aura range. Disorienting, not disabling. */
     BLIND_NEARBY,
 
-    /** Throws the nearest player upward and back. Breaks up a melee pile-on. */
+    /** Throws every player close to the boss upward and back. Breaks up a melee pile-on. */
     SHOCKWAVE;
 
     /** Parses a config list, warning about unknown names rather than throwing. */
