@@ -237,11 +237,16 @@ public final class WorldEventManager {
         return supplyDrop.dropAt(where, source);
     }
 
-    public void shutdown() {
-        stop();
+    /** Stops whatever is running and unwinds it. Scheduled rolls carry on. */
+    public void stopActive() {
         for (WorldEvent event : events.values()) {
             event.stop();
         }
         active = null;
+    }
+
+    public void shutdown() {
+        stop();
+        stopActive();
     }
 }

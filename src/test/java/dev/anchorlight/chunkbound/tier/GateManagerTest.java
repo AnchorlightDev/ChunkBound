@@ -478,4 +478,52 @@ class GateManagerTest {
         assertEquals(GateState.OPEN, gates.state(1));
         verify(border).enqueue(80, "challenge_tier");
     }
+
+    // ------------------------------------------------------------- overrides
+
+    @Test
+    void forcingAnotherTierLeavesALiveGateBossInCharge() {
+        gates.advance(false);
+        fillStageOne();
+        assertEquals(GateState.BOSS_LIVE, gates.state(0));
+
+        gates.forceOpen(2);
+
+        assertEquals(GateState.OPEN, gates.state(2));
+        assertEquals(GateState.BOSS_LIVE, gates.state(0),
+                "opening tier 2 must not forget the fight that gates tier 0");
+    }
+
+    @Test
+    void openingATierReleasesItsGateChallenge() {
+        openTier(0);
+        reachStageTwo(1);
+
+        gates.forceOpen(1);
+
+        verify(challenges).releaseGateChallenge(1);
+    }
+
+    /** Every material sits in a dimension nobody has reached, so no contribution can fill it. */
+    @Test
+    void aTierWithNothingReachableToAskForGoesStraightToStageTwo() {
+        harness.tiersConfig.set("tiers", List.of(
+                Map.of("id", "unreachable", "diameter", 48, "stage_two", "SHARD", "shards", 1,
+                        "requirement", Map.of("nether", Map.of("NETHERRACK", 10)))));
+        ladder.reload();
+
+        gates.advance(false);
+
+        assertEquals(GateState.SHARD_AWAITED, gates.state(0));
+    }
+
+    @Test
+    void aRestartDuringTheCollapseDoesNotWidenTheBorder() {
+        when(schedule.inCollapse()).thenReturn(true);
+
+        gates.fastForward();
+
+        verify(border).restoreForOpenedTiers(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(false));
+    }
 }

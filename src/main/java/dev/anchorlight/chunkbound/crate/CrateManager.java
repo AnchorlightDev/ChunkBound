@@ -80,10 +80,8 @@ public final class CrateManager {
 
     /** Buys and immediately opens a crate. Returns false when the tier is unknown or unaffordable. */
     public boolean purchaseAndOpen(Player player, String tierId) {
-        Tier tier = tier(tierId);
+        Tier tier = knownTier(player, tierId);
         if (tier == null) {
-            plugin.messages().sendNamed(player, "crate.unknown_tier",
-                    "tier", String.valueOf(tierId), "tiers", String.join(", ", tiers.keySet()));
             return false;
         }
         if (!plugin.points().trySpend(player.getUniqueId(), tier.cost())) {
@@ -94,6 +92,31 @@ public final class CrateManager {
         }
         open(player, tier);
         return true;
+    }
+
+    /**
+     * Opens a crate the shop has already charged for.
+     *
+     * <p>The shop takes the price before it delivers, so going through {@link #purchaseAndOpen}
+     * from there charged the buyer twice.
+     */
+    public boolean openPaid(Player player, String tierId) {
+        Tier tier = knownTier(player, tierId);
+        if (tier == null) {
+            return false;
+        }
+        open(player, tier);
+        return true;
+    }
+
+    /** The tier, or null after telling the player which ones exist. */
+    private Tier knownTier(Player player, String tierId) {
+        Tier tier = tier(tierId);
+        if (tier == null) {
+            plugin.messages().sendNamed(player, "crate.unknown_tier",
+                    "tier", String.valueOf(tierId), "tiers", String.join(", ", tiers.keySet()));
+        }
+        return tier;
     }
 
     private void open(Player player, Tier tier) {

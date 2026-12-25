@@ -10,6 +10,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.TileState;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
@@ -45,8 +46,18 @@ import java.util.UUID;
  */
 public abstract class WorldEvent {
 
-    /** One block this event changed, and what was there before. */
-    private record Placed(Location at, BlockData previous) {
+    /**
+     * One block this event changed, and what was there before.
+     *
+     * @param contents the full state of a chest, sign or similar, or null for an ordinary block.
+     *                 Block data alone would bring a chest back empty.
+     */
+    private record Placed(Location at, BlockData previous, TileState contents) {
+
+        static Placed of(Block block) {
+            return new Placed(block.getLocation(), block.getBlockData().clone(),
+                    block.getState() instanceof TileState tile ? tile : null);
+        }
     }
 
     protected final ChunkBoundPlugin plugin;
@@ -185,7 +196,7 @@ public abstract class WorldEvent {
         if (block == null || block.getType() == material) {
             return;
         }
-        placed.push(new Placed(block.getLocation(), block.getBlockData().clone()));
+        placed.push(Placed.of(block));
         block.setType(material, false);
     }
 
@@ -194,7 +205,7 @@ public abstract class WorldEvent {
         if (block == null) {
             return;
         }
-        placed.push(new Placed(block.getLocation(), block.getBlockData().clone()));
+        placed.push(Placed.of(block));
         block.setBlockData(data, false);
     }
 
@@ -218,6 +229,9 @@ public abstract class WorldEvent {
                 continue;
             }
             world.getBlockAt(entry.at()).setBlockData(entry.previous(), false);
+            if (entry.contents() != null) {
+                entry.contents().update(true, false);
+            }
             restored++;
         }
         if (restored > 0) {

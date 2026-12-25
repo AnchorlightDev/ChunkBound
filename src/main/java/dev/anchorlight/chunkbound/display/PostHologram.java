@@ -136,6 +136,8 @@ public final class PostHologram {
         if (world == null) {
             return;
         }
+        // One left by a crash loads with its chunk's entities, after the startup sweep has run.
+        removeItemDisplays();
         double lift = plugin.configs().main().getDouble("display.hologram_item_height", 0.75);
         item = world.spawn(where.clone().add(0, lift, 0), ItemDisplay.class, display -> {
             display.setBillboard(Display.Billboard.VERTICAL);

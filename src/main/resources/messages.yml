@@ -129,6 +129,7 @@ village:
 
 dimension:
   nether_reached: "<light_purple>The Nether is open. <gray>Its materials now count toward the tiers that follow."
+  end_reached: "<light_purple>The End is open. <gray>Its materials now count toward the tiers that follow."
 
 # ---------------------------------------------------------------------
 # THE BORDER

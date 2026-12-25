@@ -24,6 +24,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
@@ -440,7 +441,10 @@ public final class ReflectionEvent extends WorldEvent {
         if (owner == null) {
             return true;
         }
-        return damager instanceof Player player && player.getUniqueId().equals(owner);
+        // An arrow is the damager in its own right, so look through it to whoever fired it.
+        Object source = damager instanceof Projectile projectile
+                ? projectile.getShooter() : damager;
+        return source instanceof Player player && player.getUniqueId().equals(owner);
     }
 
     /** Player killed their reflection: roll its own table, separate from the crate tables. */

@@ -166,6 +166,9 @@ public final class ContributionPost {
         int held = ContributionManager.countHeld(player, material);
         int offered = Math.min(amount, held);
         if (offered <= 0) {
+            // None held, or only renamed ones, which are never taken.
+            plugin.messages().sendNamed(player, "contribute.nothing_useful",
+                    "wanted", wantedIcons());
             return;
         }
         var result = plugin.contributions().contribute(player.getUniqueId(), material, offered);

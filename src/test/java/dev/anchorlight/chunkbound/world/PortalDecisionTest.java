@@ -250,4 +250,39 @@ class PortalDecisionTest {
         assertEquals(30, portal.centre().getBlockY());
         assertEquals(456, portal.centre().getBlockZ());
     }
+
+    // ------------------------------------------------------------ the frame goal
+
+    /** In an adopted stronghold the listener is the only thing that can move this goal. */
+    @Test
+    void usingAFrameCountsEveryEyeInItsPortal() {
+        ChallengeManager challenges = harness.plugin.challenges();
+        var goal = mock(dev.anchorlight.chunkbound.challenge.ChallengeDefs.ServerGoal.class);
+        when(goal.id()).thenReturn("the_frames");
+        when(goal.type()).thenReturn(
+                dev.anchorlight.chunkbound.challenge.ChallengeDefs.GoalType.END_FRAMES_FILLED);
+        when(challenges.serverGoals()).thenReturn(List.of(goal));
+        when(challenges.progress("the_frames")).thenReturn(1);
+        var player = java.util.UUID.randomUUID();
+
+        // Opposite corners of one portal, nowhere near any decided coordinate.
+        for (int[] at : new int[][]{{700, 698}, {704, 702}, {700, 700}}) {
+            var block = world.getBlockAt(at[0], 40, at[1]);
+            block.setType(Material.END_PORTAL_FRAME);
+            var data = (org.bukkit.block.data.type.EndPortalFrame) block.getBlockData();
+            data.setEye(true);
+            block.setBlockData(data);
+        }
+
+        portal.onFrameUsed(world.getBlockAt(700, 40, 698), player);
+
+        org.mockito.Mockito.verify(challenges).contribute("the_frames", player, 2);
+    }
+
+    @Test
+    void structureSearchesAreAskedForInChunks() {
+        assertEquals(45, StructureGuarantee.searchRadiusChunks(720));
+        assertEquals(1, StructureGuarantee.searchRadiusChunks(8));
+        assertEquals(2, StructureGuarantee.searchRadiusChunks(17));
+    }
 }

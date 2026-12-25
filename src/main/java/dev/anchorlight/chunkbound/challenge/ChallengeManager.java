@@ -496,6 +496,11 @@ public final class ChallengeManager {
         return false;
     }
 
+    /** Forgets which challenge was gating a tier, once that tier is open by any route. */
+    public void releaseGateChallenge(int tierIndex) {
+        gateChallenges.values().removeIf(bound -> bound == tierIndex);
+    }
+
     private void notifyGateIfGateChallenge(String challengeId) {
         Integer tierIndex = gateChallenges.remove(challengeId);
         if (tierIndex != null) {
@@ -619,7 +624,11 @@ public final class ChallengeManager {
                         if (!player.getWorld().equals(centre.getWorld())) {
                             continue;
                         }
-                        double distance = player.getLocation().distance(centre);
+                        // Flat and per axis: the border is a square, and its centre sits at
+                        // y=0, so a straight-line distance is won by standing on a hill.
+                        double distance = Math.max(
+                                Math.abs(player.getLocation().getX() - centre.getX()),
+                                Math.abs(player.getLocation().getZ() - centre.getZ()));
                         if (distance >= edge - 4) {
                             running.qualified.add(player.getUniqueId());
                             finishTimed(running.definition, true);
@@ -702,7 +711,13 @@ public final class ChallengeManager {
             if (tierIndex != null) {
                 plugin.getLogger().info("Gate challenge " + definition.id()
                         + " failed for tier " + tierIndex + " - restarting it.");
-                Bukkit.getScheduler().runTaskLater(plugin, () -> startTimed(definition.id()),
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                            // The tier may have been forced open, or the event closed, meanwhile.
+                            if (plugin.schedule().live()
+                                    && tierIndex.equals(gateChallenges.get(definition.id()))) {
+                                startTimed(definition.id());
+                            }
+                        },
                         Math.max(20L, plugin.configs().challenges()
                                 .getLong("gate_challenge_retry_seconds", 30) * 20L));
             }
@@ -777,17 +792,22 @@ public final class ChallengeManager {
 
     public void shutdown() {
         stopStateGoalPolling();
+        cancelActiveTimed();
+        saveProgress();
+    }
+
+    private void cancelActiveTimed() {
         for (ActiveTimed running : activeTimed.values()) {
             if (running.task != null) {
                 running.task.cancel();
             }
         }
         activeTimed.clear();
-        saveProgress();
     }
 
     /** Staff reset. */
     public void reset() {
+        cancelActiveTimed();
         soloCompletions.clear();
         goalProgress.clear();
         contributions.clear();

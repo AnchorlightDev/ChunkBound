@@ -14,6 +14,7 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerAdvancementDoneEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.world.PortalCreateEvent;
 
@@ -81,12 +82,33 @@ public final class ChallengeListener implements Listener {
         // Remembered here because this is the only moment anything knows where a portal is -
         // nothing in Minecraft indexes them, and searching a border for portal blocks later is
         // thousands of chunks of work. See NetherPortals.
-        event.getBlocks().stream()
-                .filter(state -> state.getType() == Material.NETHER_PORTAL)
-                .findFirst()
-                .ifPresent(state -> plugin.netherPortals().remember(state.getLocation()));
+        // Overworld ones only: a breach through a portal lit inside the Nether would spill mobs
+        // into the wrong dimension.
+        if (event.getWorld().getEnvironment() == World.Environment.NORMAL) {
+            event.getBlocks().stream()
+                    .filter(state -> state.getType() == Material.NETHER_PORTAL)
+                    .findFirst()
+                    .ifPresent(state -> plugin.netherPortals().remember(state.getLocation()));
+        }
         if (plugin.dimensions().reachNether()) {
             plugin.messages().sendNamed(org.bukkit.Bukkit.getServer(), "dimension.nether_reached");
+        }
+    }
+
+    /**
+     * Setting foot in the End.
+     *
+     * <p>The End half of the dimension gate. Without it the End materials written into the late
+     * tiers could never be asked for, whatever the community had reached.
+     */
+    @EventHandler
+    public void onWorldChange(PlayerChangedWorldEvent event) {
+        if (!live() || event.getPlayer().getWorld().getEnvironment()
+                != World.Environment.THE_END) {
+            return;
+        }
+        if (plugin.dimensions().reachEnd()) {
+            plugin.messages().sendNamed(org.bukkit.Bukkit.getServer(), "dimension.end_reached");
         }
     }
 
@@ -98,7 +120,8 @@ public final class ChallengeListener implements Listener {
         if (event.getClickedBlock().getType() == Material.END_PORTAL_FRAME) {
             // An eye going in is checked a tick later, once the block state has actually changed.
             org.bukkit.Bukkit.getScheduler().runTask(plugin,
-                    () -> plugin.portal().syncFrameGoal());
+                    () -> plugin.portal().onFrameUsed(event.getClickedBlock(),
+                            event.getPlayer().getUniqueId()));
         }
     }
 

@@ -50,6 +50,14 @@ public final class ContributionManager {
     private final ChunkBoundPlugin plugin;
     private final YamlStore store;
 
+    /**
+     * Whether the maps below have changed since they were last written.
+     *
+     * <p>Kept here rather than on the store. {@code state.yml} is shared, so another manager's save
+     * clears the store's own flag - and saving the store alone would not copy these maps into it.
+     */
+    private boolean dirty;
+
     /** The tier currently taking contributions, or -1 when none is active. */
     private int activeTier = -1;
 
@@ -117,11 +125,14 @@ public final class ContributionManager {
         progress.forEach((material, units) -> store.set(KEY_PROGRESS + "." + material.name(), units));
         store.setUuidInts(KEY_CONTRIB, contributions);
         store.setUuidInts(KEY_LIFETIME, lifetime);
-        store.save();
+        // Stays dirty if the write failed, so the next upkeep tick tries again.
+        dirty = !store.save();
     }
 
     public void saveIfDirty() {
-        store.saveIfDirty();
+        if (dirty) {
+            save();
+        }
     }
 
     // ----------------------------------------------------------- tier control
@@ -172,7 +183,7 @@ public final class ContributionManager {
         if (locked.isEmpty()) {
             plugin.getLogger().severe("Tier " + tier.id() + " locked to an EMPTY requirement - "
                     + "every material it asks for is in a dimension nobody has reached. "
-                    + "It will complete on the next contribution attempt. Check tiers.yml.");
+                    + "Stage one is skipped for this tier. Check tiers.yml.");
         }
     }
 
@@ -286,7 +297,7 @@ public final class ContributionManager {
             contributions.merge(contributor, accepted, Integer::sum);
             lifetime.merge(contributor, accepted, Integer::sum);
         }
-        store.markDirty();
+        dirty = true;
 
         boolean filled = banked() >= required();
         if (!filled) {
@@ -325,11 +336,18 @@ public final class ContributionManager {
         return taken;
     }
 
-    /** How many of a material a player is carrying. */
+    /**
+     * How many of a material a player is carrying that can actually be handed in.
+     *
+     * <p>Plain items only, because that is what {@code removeItem} will take. Counting a renamed
+     * stack here credited it without removing it, so one renamed stack filled a whole tier. It also
+     * keeps tagged items, a Border Shard above all, from being swept up as raw material.
+     */
     public static int countHeld(Player player, Material material) {
+        ItemStack plain = new ItemStack(material);
         int total = 0;
         for (ItemStack stack : player.getInventory().getStorageContents()) {
-            if (stack != null && stack.getType() == material) {
+            if (stack != null && stack.isSimilar(plain)) {
                 total += stack.getAmount();
             }
         }

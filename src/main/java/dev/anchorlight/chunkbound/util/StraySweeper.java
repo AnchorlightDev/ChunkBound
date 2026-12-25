@@ -12,7 +12,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
@@ -52,7 +52,7 @@ import java.util.UUID;
  * mob that belongs to something happening right now is never touched. On enable that check is
  * trivially true for everything, because nothing has started yet.
  *
- * <p>The chunk-load hook is the half that matters in practice. An enable-time pass only sees
+ * <p>The entity-load hook is the half that matters in practice. An enable-time pass only sees
  * chunks that happen to be loaded at that moment, which for a leaked mob sitting in the far corner
  * of the border is usually none of them - the same "gone, or merely not loaded?" trap that the
  * boss tick has its own note about. Sweeping as chunks come in catches the rest whenever a player
@@ -94,22 +94,23 @@ public final class StraySweeper implements Listener {
         return removed;
     }
 
-    /** The other half: chunks that were not loaded when the sweep above ran. */
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onChunkLoad(ChunkLoadEvent event) {
+    /**
+     * The other half: chunks that were not loaded when the sweep above ran.
+     *
+     * <p>Entities load separately from their chunk and usually after it, so a chunk-load event
+     * would look at a chunk whose mobs have not arrived yet.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onEntitiesLoad(EntitiesLoadEvent event) {
         Chunk chunk = event.getChunk();
-        Entity[] entities = chunk.getEntities();
-        if (entities.length == 0) {
-            return;
-        }
         Set<UUID> live = null;
         int removed = 0;
-        for (Entity entity : entities) {
+        for (Entity entity : event.getEntities()) {
             if (!tagged(entity)) {
                 continue;
             }
             // Resolved lazily: the overwhelming majority of chunks hold nothing tagged at all, and
-            // this runs on every chunk load.
+            // this runs every time a chunk's entities load.
             if (live == null) {
                 live = liveIds();
             }

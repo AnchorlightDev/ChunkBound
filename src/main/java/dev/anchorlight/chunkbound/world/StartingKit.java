@@ -50,6 +50,11 @@ public final class StartingKit {
             new ItemStack(Material.OAK_SAPLING, 2),
             new ItemStack(Material.BREAD, 8));
 
+    /** Copies, because {@code addItem} may write to the stacks it is given. */
+    private static List<ItemStack> fallback() {
+        return new ArrayList<>(FALLBACK.stream().map(ItemStack::clone).toList());
+    }
+
     private final ChunkBoundPlugin plugin;
     private final YamlStore store;
     private final Set<UUID> given = new LinkedHashSet<>();
@@ -113,7 +118,7 @@ public final class StartingKit {
             plugin.getLogger().warning("starting_kit.items is empty - using the built-in minimum. "
                     + "A player who spawns in a chunk with no trees cannot make a pickaxe, and "
                     + "without one the first tier can never be filled.");
-            return new ArrayList<>(FALLBACK);
+            return fallback();
         }
         List<ItemStack> items = new ArrayList<>();
         for (Map<?, ?> row : rows) {
@@ -129,7 +134,7 @@ public final class StartingKit {
         if (items.isEmpty()) {
             plugin.getLogger().warning("Starting kit resolved to nothing - using the built-in "
                     + "minimum instead.");
-            return new ArrayList<>(FALLBACK);
+            return fallback();
         }
         return items;
     }

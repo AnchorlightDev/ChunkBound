@@ -152,4 +152,20 @@ class ShardDiscountTest {
                 "the engine reads this for both the quote and the charge");
         assertEquals(120, shop.price(entry("bread", "ITEM", 120)));
     }
+
+    /** Stock is one-per-event gear. Writing it only at shutdown meant a crash restocked the shelf. */
+    @Test
+    void sellingLimitedStockIsWrittenStraightAway() {
+        ShopEntry axe = new ShopEntry("war_axe", "War Axe", List.<String>of(),
+                org.bukkit.Material.IRON_AXE, 1, 100, "ITEM", Map.<String, String>of(), 3, null);
+        assertTrue(shop.stock().tryTake(axe));
+
+        shop.onOutcome(player, axe,
+                dev.anchorlight.stonelib.shop.ShopContext.Outcome.PURCHASED, null);
+
+        YamlStore afterCrash = new YamlStore(
+                tempDir.resolve("shop.yml").toFile(), java.util.logging.Logger.getLogger("t"), 1);
+        afterCrash.load();
+        assertEquals(1, afterCrash.getInt("shop_stock.war_axe", 0));
+    }
 }

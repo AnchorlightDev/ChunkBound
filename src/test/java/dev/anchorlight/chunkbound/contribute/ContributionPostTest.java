@@ -333,4 +333,38 @@ class ContributionPostTest {
     void oneLinePerRequirementIsProduced() {
         assertEquals(2, post.wantedLines().size());
     }
+
+    // ------------------------------------------------- renamed and tagged items
+
+    private ItemStack renamed(Material material, int amount) {
+        ItemStack stack = new ItemStack(material, amount);
+        var meta = stack.getItemMeta();
+        meta.displayName(net.kyori.adventure.text.Component.text("Mine"));
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    /** One renamed stack used to be credited on every click and never removed. */
+    @Test
+    void aRenamedStackIsNeitherCreditedNorTaken() {
+        player.getInventory().addItem(renamed(Material.COBBLESTONE, 64));
+
+        post.handIn(player, Material.COBBLESTONE, 64);
+        post.handInEverything(player);
+
+        assertEquals(0, contributions.banked(), "credit without removal fills a tier for free");
+        assertEquals(64, player.getInventory().getItem(0).getAmount());
+        verify(points, never()).add(any(), anyInt());
+    }
+
+    @Test
+    void onlyThePlainPartOfAMixedInventoryIsCredited() {
+        player.getInventory().addItem(renamed(Material.COBBLESTONE, 64));
+        player.getInventory().addItem(new ItemStack(Material.COBBLESTONE, 10));
+
+        post.handIn(player, Material.COBBLESTONE, 64);
+
+        assertEquals(10, contributions.banked());
+        assertEquals(0, held(Material.COBBLESTONE));
+    }
 }

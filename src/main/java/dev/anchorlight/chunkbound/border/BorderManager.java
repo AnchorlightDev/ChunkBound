@@ -171,6 +171,16 @@ public final class BorderManager {
      * entitlement - the starting diameter - so an empty set is not a reason to skip the check.
      */
     public void restoreForOpenedTiers(Set<Integer> openedTiers, TierLadder ladder) {
+        restoreForOpenedTiers(openedTiers, ladder, true);
+    }
+
+    /**
+     * As above, for a caller that knows the border may be narrow on purpose.
+     *
+     * @param mayWiden false during the endgame collapse
+     */
+    public void restoreForOpenedTiers(Set<Integer> openedTiers, TierLadder ladder,
+                                      boolean mayWiden) {
         World world = world();
         if (world == null) {
             return;
@@ -189,6 +199,9 @@ public final class BorderManager {
             return;
         }
         if (current < target) {
+            if (!mayWiden) {
+                return;
+            }
             world.getWorldBorder().setSize(target);
             plugin.getLogger().info("Fast-forward: border restored to " + Math.round(target)
                     + " for " + openedTiers.size() + " opened tier(s), silently.");
@@ -302,6 +315,15 @@ public final class BorderManager {
             pendingReasons.clear();
             return;
         }
+        // Checked again here because a tier queued behind a wider one is out of date by its turn,
+        // and applying it would pull the ring back in.
+        while (!queue.isEmpty() && queue.peekFirst() <= currentDiameter()) {
+            queue.pollFirst();
+            pendingReasons.pollFirst();
+        }
+        if (queue.isEmpty()) {
+            return;
+        }
         double target = queue.pollFirst();
         String reason = pendingReasons.isEmpty() ? "" : pendingReasons.pollFirst();
         int seconds = Math.max(1, plugin.configs().border().getInt("expansion_seconds", 45));
@@ -376,22 +398,28 @@ public final class BorderManager {
          *
          * So fall back to a fraction of wherever the border actually is. The endgame is a set
          * piece; it should happen whether or not the community got far.
+         *
+         * Measured against what the ladder opened rather than the live size, so a restart partway
+         * through aims for the same ring instead of a fraction of a fraction.
          */
-        if (target >= current) {
+        double reference = Math.max(current, entitledDiameter());
+        if (target >= reference) {
             double fraction = Math.clamp(
                     plugin.configs().border().getDouble("endgame.closing_fraction", 0.5), 0.1, 0.9);
-            double fallback = clamp(Math.max(minimumDiameter(), current * fraction));
+            double fallback = clamp(Math.max(minimumDiameter(), reference * fraction));
             plugin.getLogger().info("endgame.closing_diameter (" + Math.round(target)
-                    + ") is not smaller than the current border (" + Math.round(current)
+                    + ") is not smaller than the current border (" + Math.round(reference)
                     + ") - the ladder did not get that far. Closing to "
                     + Math.round(fallback) + " instead (" + Math.round(fraction * 100) + "% of it).");
             target = fallback;
         }
         if (target >= current) {
-            // Even a fraction cannot contract: the border is already at the configured floor.
+            // At the configured floor, or a restart after the ring had finished closing. Still
+            // marked as collapsing, so nothing widens it again.
+            collapsing = true;
             plugin.getLogger().warning("Border is already at " + Math.round(current)
-                    + " and cannot contract below the minimum of " + minimumDiameter()
-                    + " - no collapse.");
+                    + ", at or inside the closing ring of " + Math.round(target)
+                    + " - nothing left to collapse.");
             return;
         }
         collapsing = true;
@@ -403,6 +431,17 @@ public final class BorderManager {
                 "block.end_portal.spawn"), 1.0f, 0.6f);
         plugin.getLogger().info("Border collapse started: " + Math.round(current) + " -> "
                 + Math.round(target) + " over " + span + "s.");
+    }
+
+    /** The widest ring the opened tiers have earned, or the starting one before any have. */
+    private double entitledDiameter() {
+        double entitled = plugin.configs().border().getDouble("starting_diameter", 16.0);
+        for (Tier tier : plugin.ladder().tiers()) {
+            if (plugin.gates().isOpen(tier.index())) {
+                entitled = Math.max(entitled, tier.diameter());
+            }
+        }
+        return entitled;
     }
 
     private void cancelAnimation() {

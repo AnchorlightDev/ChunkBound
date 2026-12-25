@@ -211,6 +211,12 @@ public final class GateManager {
             return;
         }
         plugin.contributions().activate(tier);
+        if (plugin.contributions().activeTierIndex() == index
+                && plugin.contributions().lockedRequirement().isEmpty()) {
+            // Nothing reachable to ask for, so there is no contribution that could ever fill it.
+            // Waiting for one would stop the ladder here for good.
+            onStageOneComplete();
+        }
     }
 
     /**
@@ -272,6 +278,10 @@ public final class GateManager {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             Tier still = plugin.ladder().at(tierIndex);
             if (still == null || openedTiers.contains(tierIndex) || gateFightActive()) {
+                return;
+            }
+            if (stageTwoTier != tierIndex || stageTwoState != GateState.BOSS_LIVE) {
+                // Reset or overridden during the delay. This boss would gate nothing.
                 return;
             }
             Location where = gateBossSpawn();
@@ -443,12 +453,14 @@ public final class GateManager {
         }
         double previousDiameter = plugin.border().currentDiameter();
 
-        stageTwoTier = -1;
-        stageTwoState = GateState.LOCKED;
-        liveBoss = null;
-        shardsHandedIn = 0;
-        valveTripped = false;
-        shardAwaitedSince = 0;
+        // Only when it is this tier's own stage two. Staff can force a different tier open while
+        // one is running, and clearing it then would orphan a live gate boss.
+        if (stageTwoTier == index) {
+            clearStageTwo();
+        }
+        // A forced tier leaves its challenge bound, and a bound timed challenge restarts itself
+        // every time it fails.
+        plugin.challenges().releaseGateChallenge(index);
         save();
 
         if (!silent) {
@@ -487,6 +499,15 @@ public final class GateManager {
                 Math.max(20L, plugin.configs().border().getInt("expansion_seconds", 45) * 20L + 40L));
     }
 
+    private void clearStageTwo() {
+        stageTwoTier = -1;
+        stageTwoState = GateState.LOCKED;
+        liveBoss = null;
+        shardsHandedIn = 0;
+        valveTripped = false;
+        shardAwaitedSince = 0;
+    }
+
     /**
      * Last-resort staff valve. Opens a tier in one step, killing any live gate boss.
      *
@@ -516,7 +537,10 @@ public final class GateManager {
         if (!plugin.schedule().live()) {
             return;
         }
-        plugin.border().restoreForOpenedTiers(openedTiers, plugin.ladder());
+        // During the collapse the border is meant to be narrower than the ladder entitles. Widening
+        // it back would undo the ending on every restart in the last hour.
+        plugin.border().restoreForOpenedTiers(openedTiers, plugin.ladder(),
+                !plugin.schedule().inCollapse());
         advance(true);
     }
 
@@ -531,12 +555,7 @@ public final class GateManager {
     /** Staff reset. Wipes gate progress so the ladder starts again from the bottom. */
     public void reset() {
         openedTiers.clear();
-        stageTwoTier = -1;
-        stageTwoState = GateState.LOCKED;
-        liveBoss = null;
-        shardsHandedIn = 0;
-        valveTripped = false;
-        shardAwaitedSince = 0;
+        clearStageTwo();
         save();
         plugin.contributions().reset();
         advance(false);

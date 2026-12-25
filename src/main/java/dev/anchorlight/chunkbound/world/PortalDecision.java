@@ -7,11 +7,14 @@ import dev.anchorlight.stonelib.yaml.YamlStore;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.type.EndPortalFrame;
 import org.bukkit.generator.structure.Structure;
 import org.bukkit.util.StructureSearchResult;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 /**
  * Decides, once, how players will reach the End - and then remembers.
@@ -177,7 +180,7 @@ public final class PortalDecision {
             plugin.getLogger().info("Stronghold search disabled by config - placing a room.");
             return null;
         }
-        int searchRadius = Math.max(16, (int) Math.ceil(finalRadius));
+        int searchRadius = StructureGuarantee.searchRadiusChunks(finalRadius);
         long startedAt = System.currentTimeMillis();
         StructureSearchResult result;
         try {
@@ -189,8 +192,8 @@ public final class PortalDecision {
         }
         long elapsed = System.currentTimeMillis() - startedAt;
         if (result == null) {
-            plugin.getLogger().info("Stronghold search found nothing within " + searchRadius
-                    + " blocks (" + elapsed + "ms).");
+            plugin.getLogger().info("Stronghold search found nothing within "
+                    + Math.round(finalRadius) + " blocks (" + elapsed + "ms).");
             return null;
         }
         Location found = result.getLocation();
@@ -302,14 +305,39 @@ public final class PortalDecision {
      * Feeds the end-frames server goal from the live portal state.
      *
      * <p>Reads the persisted coordinate. For an adopted stronghold the frames are wherever vanilla
-     * generated them, so this contributes nothing and the goal is driven entirely by the
-     * placement listener instead - which is correct, and is why {@link #onFramePlaced} exists.
+     * generated them, so this contributes nothing and the goal is driven by the listener instead -
+     * see {@link #onFrameUsed}.
      */
     public void syncFrameGoal() {
         if (!decided() || route != Route.PLACED_ROOM) {
             return;
         }
-        int eyes = room.eyesPlacedAt(centre);
+        raiseFrameGoal(room.eyesPlacedAt(centre), null);
+    }
+
+    /**
+     * Somebody used an end portal frame, wherever it is.
+     *
+     * <p>Counts the eyes in the portal that frame belongs to. This is the only thing that moves the
+     * goal in a real stronghold, whose portal room the server will not give a coordinate for.
+     */
+    public void onFrameUsed(Block frame, UUID player) {
+        // A portal is five blocks across, so every other frame is within four of this one.
+        int reach = 4;
+        int eyes = 0;
+        for (int x = -reach; x <= reach; x++) {
+            for (int z = -reach; z <= reach; z++) {
+                if (frame.getRelative(x, 0, z).getBlockData() instanceof EndPortalFrame data
+                        && data.hasEye()) {
+                    eyes++;
+                }
+            }
+        }
+        raiseFrameGoal(eyes, player);
+    }
+
+    /** Brings the frame goal up to this many eyes. Never down: a goal does not lose progress. */
+    private void raiseFrameGoal(int eyes, UUID contributor) {
         if (eyes <= 0) {
             return;
         }
@@ -320,7 +348,7 @@ public final class PortalDecision {
             }
             int already = plugin.challenges().progress(goal.id());
             if (eyes > already) {
-                plugin.challenges().contribute(goal.id(), null, eyes - already);
+                plugin.challenges().contribute(goal.id(), contributor, eyes - already);
             }
         }
     }

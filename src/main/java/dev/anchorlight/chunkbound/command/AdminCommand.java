@@ -725,6 +725,9 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
      */
     private final class BorderCommand implements SubCommand {
 
+        /** The widest border vanilla allows. */
+        private static final double MAX_DIAMETER = 59_999_968;
+
         @Override
         public String getName() {
             return "border";
@@ -787,6 +790,11 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 }
             } catch (NumberFormatException ex) {
                 send(sender, "<red>Not a number.");
+                return;
+            }
+            // parseDouble accepts "NaN" and "Infinity", which the border does not.
+            if (!Double.isFinite(diameter) || diameter < 1 || diameter > MAX_DIAMETER) {
+                send(sender, "<red>The diameter must be between 1 and " + (long) MAX_DIAMETER + ".");
                 return;
             }
             plugin.border().manualSet(diameter, seconds);
@@ -861,12 +869,16 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 send(sender, "<red>Run <white>/chunkbound reset confirm<red> if you mean it.");
                 return;
             }
+            // Whatever is running goes first, so nothing from the old event reports into the new one.
+            plugin.worldEvents().stopActive();
+            plugin.bosses().shutdown();
             plugin.points().reset();
             plugin.challenges().reset();
             plugin.contributions().reset();
             plugin.shop().reset();
             plugin.dimensions().reset();
             plugin.portal().reset();
+            plugin.netherPortals().reset();
             plugin.hubBuilding().reset();
             plugin.villages().reset();
             plugin.startingKit().reset();

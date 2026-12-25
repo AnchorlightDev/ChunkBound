@@ -399,4 +399,29 @@ class ContributionManagerTest {
             return awarded;
         }
     }
+
+    /**
+     * The upkeep save. Nothing here stops the plugin cleanly, because a crash does not either.
+     */
+    @Test
+    void theUpkeepSaveWritesContributionsMadeSinceTheLastOne() {
+        contributions.activate(harnessTier());
+        contributions.contribute(java.util.UUID.randomUUID(), Material.COBBLESTONE, 40);
+        // Another manager sharing state.yml saves first, which clears the store's own dirty flag.
+        harness.stateStore.save();
+
+        contributions.saveIfDirty();
+
+        ContributionManager afterCrash =
+                new ContributionManager(harness.plugin, harness.reopenState());
+        afterCrash.load();
+        assertEquals(40, afterCrash.banked(), "progress must survive a crash, not just a stop");
+    }
+
+    private static Tier harnessTier() {
+        return new Tier(0, "t0", "Test Tier", 64,
+                new Requirement(List.of(
+                        new Requirement.Need(Material.COBBLESTONE, 100, Dimension.OVERWORLD))),
+                ScaledTarget.Spec.fixed(100), StageTwo.SHARD, null, null, 1, -1.0);
+    }
 }

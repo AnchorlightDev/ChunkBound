@@ -359,6 +359,7 @@ public final class ChunkBoundPlugin extends JavaPlugin {
             }
             contributions.saveIfDirty();
             challenges.saveIfDirty();
+            villages.saveIfDirty();
         }, ticks, ticks);
     }
 
@@ -581,6 +582,8 @@ public final class ChunkBoundPlugin extends JavaPlugin {
         bosses.reload();
         crates.reload();
         shop.reload();
+        // Clears a stuck event, which is what the admin guide tells staff to reload for.
+        worldEvents.stopActive();
         worldEvents.reload();
         worldEvents.start();
         display.start();

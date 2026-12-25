@@ -2,6 +2,7 @@ package dev.anchorlight.chunkbound.village;
 
 import dev.anchorlight.chunkbound.ChunkBoundPlugin;
 import dev.anchorlight.chunkbound.crate.CrateManager;
+import dev.anchorlight.chunkbound.world.StructureGuarantee;
 import dev.anchorlight.stonelib.sound.Sounds;
 import dev.anchorlight.stonelib.world.Terrain;
 import dev.anchorlight.stonelib.yaml.YamlStore;
@@ -20,6 +21,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.StructureSearchResult;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -63,6 +65,9 @@ public final class VillageManager {
     private final Map<String, Village> villages = new LinkedHashMap<>();
     /** villageId -> its quests. */
     private final Map<String, List<Quest>> quests = new LinkedHashMap<>();
+
+    /** Quest progress has moved since the last save. */
+    private boolean dirty;
 
     public VillageManager(ChunkBoundPlugin plugin, YamlStore store) {
         this.plugin = plugin;
@@ -173,7 +178,14 @@ public final class VillageManager {
                         quest.completedBy() == null ? null : quest.completedBy().toString());
             }
         });
-        store.save();
+        dirty = !store.save();
+    }
+
+    /** Kill progress is the only thing here that changes without saving itself. */
+    public void saveIfDirty() {
+        if (dirty) {
+            save();
+        }
     }
 
     // -------------------------------------------------------------- discovery
@@ -212,7 +224,7 @@ public final class VillageManager {
             StructureSearchResult result;
             try {
                 result = world.locateNearestStructure(hub, structure,
-                        (int) Math.ceil(radius), false);
+                        StructureGuarantee.searchRadiusChunks(radius), false);
             } catch (RuntimeException ex) {
                 continue;
             }
@@ -295,7 +307,9 @@ public final class VillageManager {
             if (existing instanceof Villager villager && !villager.isDead()) {
                 return villager;
             }
-            // Theirs died. The village carries on; somebody else takes the job.
+            // Dead, or only not loaded - the two look the same from here. The search below prefers
+            // a villager already wearing this village's tag, so one who was merely away is taken
+            // back rather than joined by a second.
             village.setQuestgiver(null);
         }
         Location centre = village.centre();
@@ -304,18 +318,8 @@ public final class VillageManager {
             return null;
         }
         double radius = plugin.configs().villages().getDouble("questgiver_search_radius", 48.0);
-        Villager best = null;
-        double bestDistance = Double.MAX_VALUE;
-        for (Entity entity : world.getNearbyEntities(centre, radius, radius, radius)) {
-            if (!(entity instanceof Villager villager) || villager.isDead()) {
-                continue;
-            }
-            double distance = villager.getLocation().distanceSquared(centre);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                best = villager;
-            }
-        }
+        Villager best = pickQuestgiver(village,
+                world.getNearbyEntities(centre, radius, radius, radius));
         if (best == null) {
             return null;
         }
@@ -328,6 +332,27 @@ public final class VillageManager {
         best.setPersistent(true);
         village.setQuestgiver(best.getUniqueId());
         save();
+        return best;
+    }
+
+    /** The villager already wearing this village's tag, or failing that the most central one. */
+    Villager pickQuestgiver(Village village, Collection<Entity> nearby) {
+        Location centre = village.centre();
+        Villager best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (Entity entity : nearby) {
+            if (!(entity instanceof Villager villager) || villager.isDead()) {
+                continue;
+            }
+            if (villageOf(villager) == village) {
+                return villager;
+            }
+            double distance = villager.getLocation().distanceSquared(centre);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = villager;
+            }
+        }
         return best;
     }
 
@@ -566,6 +591,7 @@ public final class VillageManager {
             for (Quest quest : list) {
                 if (!quest.complete() && quest.type() == Quest.Type.KILL && quest.mob() == type) {
                     quest.addProgress(1);
+                    dirty = true;
                 }
             }
         }

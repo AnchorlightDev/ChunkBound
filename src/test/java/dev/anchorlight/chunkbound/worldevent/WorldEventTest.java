@@ -329,4 +329,56 @@ class WorldEventTest {
 
         assertEquals("test_event", tag);
     }
+
+    // ------------------------------------------------------- containers
+
+    @Test
+    void aChestAnEventReplacedComesBackWithItsContents() {
+        Block block = world.getBlockAt(5, 64, 5);
+        block.setType(Material.CHEST);
+        var chest = (org.bukkit.block.Chest) block.getState();
+        chest.getSnapshotInventory()
+                .addItem(new org.bukkit.inventory.ItemStack(Material.DIAMOND, 7));
+        chest.update();
+        assertTrue(((org.bukkit.block.Chest) block.getState()).getInventory()
+                .contains(Material.DIAMOND, 7), "the chest was never filled");
+
+        event.start(null);
+        event.place(block, Material.STONE);
+        event.stop();
+
+        assertEquals(Material.CHEST, block.getType());
+        assertTrue(((org.bukkit.block.Chest) block.getState()).getInventory()
+                .contains(Material.DIAMOND, 7), "the chest came back empty");
+    }
+
+    @Test
+    void theMeteorLeavesAnythingThatHoldsItemsAlone() {
+        Block block = world.getBlockAt(6, 64, 6);
+        for (Material material : new Material[]{Material.FURNACE, Material.HOPPER,
+                Material.RED_SHULKER_BOX, Material.BARREL}) {
+            block.setType(material);
+            assertTrue(MeteorEvent.protectedBlock(block), material + " would be deleted");
+        }
+        block.setType(Material.STONE);
+        assertFalse(MeteorEvent.protectedBlock(block));
+    }
+
+    // ------------------------------------------------------- the Reflection
+
+    @Test
+    void aReflectionCanBeShotByItsOwnerAndNobodyElse() {
+        ReflectionEvent reflection = org.mockito.Mockito.spy(new ReflectionEvent(harness.plugin));
+        var owner = server.addPlayer();
+        var other = server.addPlayer();
+        Entity target = world.spawnEntity(new Location(world, 0, 64, 0),
+                org.bukkit.entity.EntityType.ZOMBIE);
+        org.mockito.Mockito.doReturn(owner.getUniqueId()).when(reflection).ownerOf(target);
+        var arrow = org.mockito.Mockito.mock(org.bukkit.entity.Arrow.class);
+
+        when(arrow.getShooter()).thenReturn(owner);
+        assertTrue(reflection.canDamage(target, arrow));
+        when(arrow.getShooter()).thenReturn(other);
+        assertFalse(reflection.canDamage(target, arrow));
+    }
 }

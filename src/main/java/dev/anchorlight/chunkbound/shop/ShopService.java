@@ -210,7 +210,7 @@ public final class ShopService implements ShopContext {
         if (unlocked.isEmpty()) {
             return;
         }
-        StringJoiner names = new StringJoiner("<gray>, <white>");
+        StringJoiner names = new StringJoiner(", ");
         for (ShopEntry entry : unlocked) {
             names.add(dev.anchorlight.stonelib.message.MiniMessages.plain(entry.name()));
         }
@@ -244,7 +244,7 @@ public final class ShopService implements ShopContext {
         return switch (entry.action()) {
             case "ITEM" -> giveItem(buyer, entry);
             case "SHARD" -> giveShard(buyer, entry);
-            case "CRATE" -> plugin.crates().purchaseAndOpen(buyer, entry.arg("tier", null));
+            case "CRATE" -> plugin.crates().openPaid(buyer, entry.arg("tier", null));
             case "SUPPLY_DROP" -> plugin.worldEvents() != null
                     && plugin.worldEvents().triggerSupplyDropAt(buyer.getLocation(), buyer.getName());
             case "SUMMON_BOSS" -> plugin.bosses() != null
@@ -322,6 +322,10 @@ public final class ShopService implements ShopContext {
     public void onOutcome(Player buyer, ShopEntry entry, Outcome outcome, String detail) {
         switch (outcome) {
             case PURCHASED -> {
+                if (entry.limited()) {
+                    // Now rather than on shutdown: a crash would put sold stock back on the shelf.
+                    save();
+                }
                 plugin.messages().sendNamed(buyer, "shop.purchased",
                         "name", plainName(entry), "price", price(entry),
                         "balance", balance(buyer));

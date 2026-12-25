@@ -68,6 +68,13 @@ public final class BossInstance {
     private final ChunkBoundPlugin plugin;
     private final BossDefinition definition;
     private final Location spawnPoint;
+    /**
+     * What the leash is measured from: where the fight is, not where the boss first appeared.
+     *
+     * <p>It follows the boss while it hunts. Pinned to the spawn point, the leash hauled a gate
+     * boss back the moment it set off after somebody, so it never reached anyone far away.
+     */
+    private Location leashPoint;
     private final int gateTier;
 
     private final List<UUID> members = new ArrayList<>();
@@ -126,6 +133,7 @@ public final class BossInstance {
         this.plugin = plugin;
         this.definition = definition;
         this.spawnPoint = spawnPoint.clone();
+        this.leashPoint = spawnPoint.clone();
         this.gateTier = gateTier;
         this.barId = "boss:" + definition.id() + ":" + UUID.randomUUID();
         this.bossBar = BossBar.bossBar(MiniMessages.parse(definition.displayName()), 1.0f,
@@ -586,8 +594,10 @@ public final class BossInstance {
 
         if (rules.leash()) {
             for (LivingEntity member : live) {
-                if (member.getLocation().distance(spawnPoint) > rules.leashDistance()) {
-                    member.teleport(spawnPoint);
+                // World first: distance() throws across worlds, and a boss can walk into a portal.
+                if (!member.getWorld().equals(leashPoint.getWorld())
+                        || member.getLocation().distance(leashPoint) > rules.leashDistance()) {
+                    member.teleport(leashPoint);
                     // Once per leash event, not once per pack member per tick.
                     chatter("boss.leashed", 30_000L, "name", definition.plainName());
                 }
@@ -741,8 +751,10 @@ public final class BossInstance {
 
         if (distance > pursuitDouble("teleport_distance", 200.0)) {
             teleportTo(live, target);
+            leashPoint = target.getLocation();
             return;
         }
+        leashPoint = at.clone();
         for (LivingEntity member : live) {
             if (!(member instanceof Mob mob)) {
                 continue;

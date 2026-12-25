@@ -145,4 +145,56 @@ class BorderManagerTest {
 
         assertEquals(VANILLA_MAX, world.getWorldBorder().getSize(), 1.0);
     }
+
+    // ------------------------------------------------------------------ collapse
+
+    private void openedUpTo(int count) {
+        var gates = org.mockito.Mockito.mock(dev.anchorlight.chunkbound.tier.GateManager.class);
+        for (int i = 0; i < count; i++) {
+            org.mockito.Mockito.when(gates.isOpen(i)).thenReturn(true);
+        }
+        org.mockito.Mockito.when(harness.plugin.gates()).thenReturn(gates);
+        org.mockito.Mockito.when(harness.plugin.ladder()).thenReturn(ladder);
+    }
+
+    @Test
+    void aBorderNarrowedByTheCollapseIsNotWidenedOnRestart() {
+        world.getWorldBorder().setSize(100);
+
+        border.restoreForOpenedTiers(Set.of(0, 1), ladder, false);
+
+        assertEquals(100.0, world.getWorldBorder().getSize(), 0.5);
+    }
+
+    /** closing_diameter is wider than the ring here, so the fraction decides where it closes to. */
+    @Test
+    void aRestartAfterTheCollapseDoesNotHalveTheRingAgain() {
+        openedUpTo(2);
+        harness.borderConfig.set("endgame.closing_diameter", 200);
+        harness.borderConfig.set("endgame.closing_fraction", 0.5);
+        // Where the first collapse, 128 halved, finished.
+        world.getWorldBorder().setSize(64);
+
+        border.beginCollapse(1);
+        server.getScheduler().performTicks(100);
+
+        assertEquals(64.0, world.getWorldBorder().getSize(), 0.5);
+    }
+
+    // ------------------------------------------------------------------ queue
+
+    @Test
+    void aNarrowerTierQueuedBehindAWiderOneDoesNotShrinkTheRing() {
+        openedUpTo(2);
+        harness.borderConfig.set("expansion_seconds", 1);
+        world.getWorldBorder().setSize(16);
+
+        border.enqueue(128, "two");
+        border.enqueue(48, "one");
+        server.getScheduler().performTicks(400);
+
+        // MockBukkit does not animate the border, so what matters is what was last asked for.
+        assertTrue(world.getWorldBorder().getSize() >= 127.5,
+                "ended at " + world.getWorldBorder().getSize());
+    }
 }

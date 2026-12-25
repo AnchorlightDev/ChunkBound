@@ -173,6 +173,10 @@ public final class PlayerCommands implements CommandExecutor, TabCompleter {
             }
             return;
         }
+        if (!plugin.schedule().live()) {
+            plugin.messages().sendNamed(player, "shop.not_live");
+            return;
+        }
         plugin.crates().purchaseAndOpen(player, args[0]);
     }
 

@@ -83,7 +83,8 @@ public final class SupplyDropEvent extends WorldEvent {
         // Tracked, so it goes when the event does. On generated terrain a chest on the ground is
         // genuinely hard to spot, which a flat map never has to solve for.
         if (config().getBoolean("marker_beam", true)) {
-            setTracked(at.getWorld().getBlockAt(at.getBlockX(), at.getBlockY() - 2, at.getBlockZ()),
+            // Directly under the chest. One lower is beneath the ground, where nobody sees it.
+            setTracked(at.getWorld().getBlockAt(at.getBlockX(), at.getBlockY() - 1, at.getBlockZ()),
                     Material.GLOWSTONE);
         }
         sound("sound", "entity.firework_rocket.launch");

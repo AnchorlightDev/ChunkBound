@@ -380,4 +380,94 @@ class ChallengeManagerTest {
                 org.bukkit.Material.IRON_BOOTS));
         assertTrue(ChallengeManager.fullIron(player));
     }
+
+    // --------------------------------------------- gate challenges that no longer gate
+
+    /** Ends the sprint in failure without waiting out its window, which is wall-clock. */
+    private void failSprint() {
+        var sprint = challenges.active().iterator().next().definition();
+        try {
+            var finish = ChallengeManager.class.getDeclaredMethod(
+                    "finishTimed", sprint.getClass(), boolean.class);
+            finish.setAccessible(true);
+            finish.invoke(challenges, sprint, false);
+        } catch (ReflectiveOperationException ex) {
+            throw new AssertionError(ex);
+        }
+    }
+
+    private boolean sprinting() {
+        return challenges.active().stream()
+                .anyMatch(running -> running.definition().id().equals("sprint"));
+    }
+
+    @Test
+    void aFailedGateChallengeRestarts() {
+        challenges.startGateChallenge("sprint", 1);
+
+        failSprint();
+        assertFalse(sprinting());
+        server.getScheduler().performTicks(20L * 60);
+
+        assertTrue(sprinting(), "the only way past a gate is through it");
+    }
+
+    @Test
+    void aFailedGateChallengeStaysStoppedOnceItsTierIsOpen() {
+        challenges.startGateChallenge("sprint", 1);
+
+        failSprint();
+        challenges.releaseGateChallenge(1);
+        server.getScheduler().performTicks(20L * 60);
+
+        assertFalse(sprinting());
+    }
+
+    @Test
+    void resettingStopsATimedChallengeThatIsRunning() {
+        challenges.startTimed("sprint");
+        assertTrue(sprinting());
+
+        challenges.reset();
+
+        assertFalse(sprinting());
+    }
+
+    // -------------------------------------------------------- the border race
+
+    private org.mockbukkit.mockbukkit.entity.PlayerMock startBorderRace() {
+        var world = server.addSimpleWorld("race");
+        world.getWorldBorder().setCenter(0, 0);
+        var border = mock(dev.anchorlight.chunkbound.border.BorderManager.class);
+        when(border.currentDiameter()).thenReturn(100.0);
+        when(harness.plugin.border()).thenReturn(border);
+        when(harness.plugin.overworld()).thenReturn(world);
+        harness.challengesConfig.set("timed.race.name", "Race");
+        harness.challengesConfig.set("timed.race.type", "FIRST_TO_BORDER_EDGE");
+        harness.challengesConfig.set("timed.race.duration_seconds", 60);
+        challenges.reload();
+        var runner = server.addPlayer();
+        runner.setLocation(new org.bukkit.Location(world, 0, 64, 0));
+        challenges.startTimed("race");
+        return runner;
+    }
+
+    @Test
+    void standingInTheMiddleDoesNotWinTheBorderRace() {
+        startBorderRace();
+
+        server.getScheduler().performTicks(40);
+
+        assertEquals(1, challenges.active().size(), "height above y=0 counted as distance");
+    }
+
+    @Test
+    void reachingAnyWallWinsTheBorderRace() {
+        var runner = startBorderRace();
+        runner.setLocation(new org.bukkit.Location(runner.getWorld(), 0, 64, -47));
+
+        server.getScheduler().performTicks(40);
+
+        assertEquals(0, challenges.active().size());
+    }
 }

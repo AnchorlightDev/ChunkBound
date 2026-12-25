@@ -68,7 +68,7 @@ public final class StructureGuarantee {
         }
         double innerRadius = previousDiameter / 2.0;
         double outerRadius = newDiameter / 2.0;
-        int searchRadius = (int) Math.ceil(outerRadius);
+        int searchRadius = searchRadiusChunks(outerRadius);
 
         List<String> found = new ArrayList<>();
         for (Structure structure : INTERESTING) {
@@ -98,6 +98,16 @@ public final class StructureGuarantee {
             plugin.getLogger().info("Ring " + Math.round(previousDiameter) + " -> "
                     + Math.round(newDiameter) + " brings into reach: " + String.join("; ", found));
         }
+    }
+
+    /**
+     * A distance in blocks as the radius a structure search takes, which is in chunks.
+     *
+     * <p>Passing blocks straight in searches sixteen times too far in each direction, on the main
+     * thread, for structures nobody can reach.
+     */
+    public static int searchRadiusChunks(double blocks) {
+        return Math.max(1, (int) Math.ceil(blocks / 16.0));
     }
 
     private static double horizontal(Location a, Location b) {

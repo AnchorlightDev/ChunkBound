@@ -65,13 +65,10 @@ public final class EndgameManager {
         plugin.getLogger().info("Event phase: " + from + " -> " + to
                 + " (p=" + plugin.clock().progressLabel() + ").");
 
+        if (!from.live() && to.live()) {
+            onOpened();
+        }
         switch (to) {
-            case OPENING -> {
-                plugin.messages().sendNamed(Bukkit.getServer(), "event.started");
-                Sounds.toAll(plugin.configs().main()
-                        .getString("event.start_sound", "ui.toast.challenge_complete"), 1.0f, 1.0f);
-                plugin.gates().advance(false);
-            }
             case MAIN -> plugin.messages().sendNamed(Bukkit.getServer(), "event.death_penalty_armed",
                     "points", plugin.configs().main().getInt("points.death_penalty.amount", 5));
             case LATE -> {
@@ -82,16 +79,32 @@ public final class EndgameManager {
             case ENDGAME -> plugin.messages().sendNamed(Bukkit.getServer(), "endgame.begins");
             case CLOSED -> onClosed();
             default -> {
-                // PRE_EVENT is the starting state and needs no announcement.
+                // PRE_EVENT is the starting state, and OPENING is covered by onOpened.
             }
         }
+    }
+
+    /**
+     * The event has gone live while the server was running.
+     *
+     * <p>Keyed on going live rather than on reaching OPENING, because a server that was hung over
+     * the start, or a clock jump, can land in a later phase and still has to start the ladder. The
+     * End route is decided here too: startup only does it when the event is already under way.
+     */
+    private void onOpened() {
+        plugin.messages().sendNamed(Bukkit.getServer(), "event.started");
+        Sounds.toAll(plugin.configs().main()
+                .getString("event.start_sound", "ui.toast.challenge_complete"), 1.0f, 1.0f);
+        plugin.gates().advance(false);
+        plugin.portal().decideIfNeeded();
     }
 
     /**
      * The countdown.
      *
      * <p>Announced at configured marks rather than every tick, and each mark only once, so a
-     * 40-tick poll does not repeat the same line three times.
+     * 40-tick poll does not repeat the same line three times. Only the latest mark passed is ever
+     * announced, so a restart in the last hour does not read out all the earlier ones in a row.
      */
     private void announceCountdown() {
         long remaining = plugin.schedule().remaining().toSeconds();
@@ -99,20 +112,24 @@ public final class EndgameManager {
         if (marks.isEmpty()) {
             marks = List.of(3600, 1800, 900, 600, 300, 60, 30, 10);
         }
+        int latest = -1;
         for (int mark : marks) {
-            if (remaining <= mark && lastCountdownAnnounced != mark
-                    && (lastCountdownAnnounced == -1 || mark < lastCountdownAnnounced)) {
-                lastCountdownAnnounced = mark;
-                plugin.messages().sendNamed(Bukkit.getServer(), "endgame.countdown",
-                        "time", plugin.schedule().remainingShort());
-                Sounds.toAll(plugin.configs().main()
-                        .getString("endgame.countdown_sound", "block.note_block.pling"), 1.0f, 1.0f);
-                return;
+            if (remaining <= mark && (latest == -1 || mark < latest)) {
+                latest = mark;
             }
         }
+        if (latest == -1 || (lastCountdownAnnounced != -1 && latest >= lastCountdownAnnounced)) {
+            return;
+        }
+        lastCountdownAnnounced = latest;
+        plugin.messages().sendNamed(Bukkit.getServer(), "endgame.countdown",
+                "time", plugin.schedule().remainingShort());
+        Sounds.toAll(plugin.configs().main()
+                .getString("endgame.countdown_sound", "block.note_block.pling"), 1.0f, 1.0f);
     }
 
     private void onClosed() {
+        plugin.worldEvents().stopActive();
         plugin.messages().sendNamed(Bukkit.getServer(), "event.closed");
         Sounds.toAll(plugin.configs().main()
                 .getString("event.end_sound", "entity.ender_dragon.death"), 1.0f, 1.0f);
@@ -128,10 +145,14 @@ public final class EndgameManager {
         }
     }
 
-    /** Resets the once-only latches, for a staff reset or a schedule simulation rewind. */
+    /**
+     * Resets the once-only latches, for a staff reset or a schedule simulation rewind.
+     *
+     * <p>Leaves the last observed phase alone. Overwriting it hides the change from the next tick,
+     * so an event opened by moving its start time and reloading never started its ladder.
+     */
     public void resetLatches() {
         collapseStarted = false;
         lastCountdownAnnounced = -1;
-        lastPhase = plugin.schedule().phase();
     }
 }

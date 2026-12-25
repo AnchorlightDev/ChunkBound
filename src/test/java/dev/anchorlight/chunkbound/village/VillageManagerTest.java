@@ -384,4 +384,47 @@ class VillageManagerTest {
         assertEquals("Zombie", VillageManager.friendly(EntityType.ZOMBIE));
         assertEquals("something", VillageManager.friendly(null));
     }
+
+    // ----------------------------------------------------------- upkeep
+
+    @Test
+    void aQuestgiverWhoWasOnlyUnloadedIsTakenBack() {
+        Village village = villages.adopt(at(200, 200));
+        var original = world.spawnEntity(village.centre().add(6, 0, 0), EntityType.VILLAGER);
+        original.getPersistentDataContainer().set(villages.giverKey(),
+                org.bukkit.persistence.PersistentDataType.STRING, village.id());
+        // Somebody standing nearer the middle by the time the village loads again.
+        var central = world.spawnEntity(village.centre(), EntityType.VILLAGER);
+
+        assertEquals(original, villages.pickQuestgiver(village, List.of(central, original)),
+                "a second villager was promoted while the first still wears the name");
+    }
+
+    @Test
+    void withNobodyTaggedTheMostCentralVillagerIsPicked() {
+        Village village = villages.adopt(at(200, 200));
+        var far = world.spawnEntity(village.centre().add(6, 0, 0), EntityType.VILLAGER);
+        var central = world.spawnEntity(village.centre(), EntityType.VILLAGER);
+
+        assertEquals(central, villages.pickQuestgiver(village, List.of(far, central)));
+        assertNull(villages.pickQuestgiver(village, List.of()));
+    }
+
+    @Test
+    void killProgressIsWrittenByTheUpkeepSave() {
+        harness.villagesConfig.set("quest_types", List.of("KILL"));
+        Village village = villages.adopt(at(200, 200));
+        Quest kill = villages.openQuest(village);
+        villages.save();
+        Player player = server.addPlayer();
+        villages.onMobKilled(player, kill.mob());
+        assertEquals(1, kill.progress());
+
+        villages.saveIfDirty();
+
+        VillageManager afterCrash = new VillageManager(harness.plugin, harness.reopenState());
+        afterCrash.load();
+        Village same = afterCrash.nearest(village.centre(), 10);
+        assertEquals(1, afterCrash.openQuest(same).progress());
+    }
 }

@@ -163,4 +163,21 @@ class StraySweeperTest {
         assertTrue(stranded.isDead() || !stranded.isValid(),
                 "an id no running event tracks is a leftover even when that event id is known");
     }
+
+    @Test
+    void aLeftoverIsRemovedWhenItsEntitiesLoadLater() {
+        Entity leftover = spawn();
+        tagAsEvent(leftover, "mob_wave");
+        Entity cow = spawn();
+
+        // What arrives is the event's list. The chunk itself may still report nothing.
+        org.bukkit.Chunk chunk = mock(org.bukkit.Chunk.class);
+        when(chunk.getEntities()).thenReturn(new Entity[0]);
+        when(chunk.getWorld()).thenReturn(world);
+        sweeper.onEntitiesLoad(new org.bukkit.event.world.EntitiesLoadEvent(
+                chunk, List.of(leftover, cow)));
+
+        assertTrue(leftover.isDead() || !leftover.isValid());
+        assertFalse(cow.isDead() || !cow.isValid());
+    }
 }

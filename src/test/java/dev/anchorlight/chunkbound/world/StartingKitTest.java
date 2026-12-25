@@ -195,4 +195,19 @@ class StartingKitTest {
     void aNullPlayerIsHandledQuietly() {
         assertFalse(kit.giveIfOwed(null));
     }
+
+    /** The fallback list is shared by every player, so handing out the originals drains it. */
+    @Test
+    void theFallbackKitIsCopiedForEachPlayer() throws Exception {
+        var method = StartingKit.class.getDeclaredMethod("fallback");
+        method.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        var first = (java.util.List<org.bukkit.inventory.ItemStack>) method.invoke(null);
+        first.forEach(stack -> stack.setAmount(0));
+
+        @SuppressWarnings("unchecked")
+        var second = (java.util.List<org.bukkit.inventory.ItemStack>) method.invoke(null);
+
+        assertTrue(second.stream().allMatch(stack -> stack.getAmount() > 0));
+    }
 }

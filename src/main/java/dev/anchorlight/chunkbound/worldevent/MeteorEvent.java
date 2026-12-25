@@ -13,6 +13,7 @@ import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.Container;
+import org.bukkit.block.TileState;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -55,13 +56,19 @@ public final class MeteorEvent extends WorldEvent {
         super(plugin, "meteor");
     }
 
-    /** Blocks the crater will never remove, whatever the radius. */
-    private static boolean protectedBlock(Material material) {
-        return switch (material) {
+    /**
+     * Blocks the crater will never remove, whatever the radius.
+     *
+     * <p>Anything with a tile state counts: that covers every container there is, including dyed
+     * shulker boxes and copper chests, and the crater deletes blocks without dropping what they
+     * hold.
+     */
+    static boolean protectedBlock(Block block) {
+        return switch (block.getType()) {
             case BEDROCK, END_PORTAL, END_PORTAL_FRAME, OBSIDIAN, CRYING_OBSIDIAN,
                  REINFORCED_DEEPSLATE, CHEST, TRAPPED_CHEST, BARREL, SHULKER_BOX,
                  ENDER_CHEST, SPAWNER, BEACON, WATER, LAVA -> true;
-            default -> false;
+            default -> block.getState() instanceof TileState;
         };
     }
 
@@ -267,7 +274,7 @@ public final class MeteorEvent extends WorldEvent {
                 // targetY - columnDepth. The two above it clear grass, snow layers and the like.
                 for (int y = target.getBlockY() + 1; y >= target.getBlockY() - columnDepth; y--) {
                     Block block = world.getBlockAt(blockX, y, blockZ);
-                    if (block.getType().isAir() || protectedBlock(block.getType())) {
+                    if (block.getType().isAir() || protectedBlock(block)) {
                         continue;
                     }
                     block.setType(Material.AIR, false);
@@ -276,7 +283,7 @@ public final class MeteorEvent extends WorldEvent {
                 // Scorch the floor of the bowl. Clean dirt at the bottom of a crater is what made
                 // the first version look dug rather than struck.
                 Block floor = world.getBlockAt(blockX, target.getBlockY() - columnDepth - 1, blockZ);
-                if (!protectedBlock(floor.getType()) && !floor.getType().isAir()) {
+                if (!protectedBlock(floor) && !floor.getType().isAir()) {
                     floor.setType(pick(scorch), false);
                 }
             }
@@ -339,7 +346,7 @@ public final class MeteorEvent extends WorldEvent {
                     // targetY - depth - 1, so the lump starts one above that.
                     Block block = world.getBlockAt(target.getBlockX() + x,
                             target.getBlockY() - depth + y, target.getBlockZ() + z);
-                    if (!protectedBlock(block.getType())) {
+                    if (!protectedBlock(block)) {
                         block.setType(core, false);
                     }
                 }
