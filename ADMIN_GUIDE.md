@@ -67,9 +67,8 @@ the end do not. A three-week event has a week-long grace period but still a one-
 
 `border.yml` ships with `starting_diameter: 16` - one chunk, which is the premise of the event.
 
-Below about 48 the vanilla border overlay renders poorly. RuinRun hard-clamps to 48 for exactly
-this reason; ChunkBound refuses to clamp silently, because that would make the plugin lie about its
-own headline mechanic. It warns in console instead.
+Below about 48 the vanilla border overlay renders poorly. The plugin does not quietly raise the size
+for you, because starting in one chunk is the whole idea. It warns in the console instead.
 
 **Look at it in game before you open.** If it reads as broken rather than dramatic:
 
@@ -77,6 +76,9 @@ own headline mechanic. It warns in console instead.
 minimum_diameter: 48
 starting_diameter: 48
 ```
+
+The first tier also ends at 48, so raise its `diameter` in `tiers.yml` too. Otherwise finishing it will
+not move the border.
 
 ### 2.3 Pick the tier curve
 
@@ -93,10 +95,10 @@ you anything useful about grind length anyway.
 
 This one number scales every material amount in every tier. Use it instead of editing forty numbers.
 
-### 2.4 Prices and the curve - costed, not guessed
+### 2.4 Where the prices and amounts come from
 
-Both are now derived rather than placeheld, and the working is written into the config files so you
-can re-derive rather than poke:
+They are worked out, not guessed, and the working is written into the config files so you can redo it
+instead of nudging numbers:
 
 - **`tiers.yml`** carries the gather-rate model (units per active player per minute) and the
   resulting per-tier minutes. The ladder totals ~**8.6 hours of gathering inside a 72-hour event**,
@@ -134,17 +136,14 @@ Two things handle this, and both matter:
 
 `/chunkbound portal info`.
 
-When the event opens, or on the first start after it has, the plugin searches for the nearest stronghold and compares it against the
-**final** border radius. If one qualifies it adopts it; otherwise it builds a portal room. The
-console says which branch it took.
+When the event opens, or on the first start after it has, the plugin searches for the nearest
+stronghold and compares its distance with the **final** border radius. If one is close enough, the
+plugin uses it; otherwise it builds a portal room. The console says which it chose.
 
-- The search is a main-thread structure lookup, and it only covers the final border radius. In practice it returned in **10 ms** on a fresh
-  world, not the seconds feared.
-- **In practice the placed room is what you will get.** The search is capped at the final border
-  radius, which the shipped ladder puts at 720 blocks, and strongholds generate well beyond that.
-  On the test seed neither ChunkBound nor vanilla `/locate` found one. The stronghold branch is
-  still correct and will fire on a ladder configured to reach further - it is just not the normal
-  path with these numbers. Nothing to fix; worth knowing so the log does not surprise you.
+- The search pauses the server while it runs. It took **10 ms** on our test world, but could take a
+  few seconds on yours.
+- **With the default tiers, expect a built room.** The final border reaches 720 blocks from spawn, and
+  strongholds generate well beyond that. A real one is only used if you configure a bigger border.
 - The decision is persisted. A restart will not search again and will not place a second room.
 - Whatever it decided, that coordinate is the one everything reads. Do not set
   `portal_room.x/y/z` and expect it to matter unless `use_fixed_coordinate: true`.
@@ -249,9 +248,8 @@ included.
 - `discover` - search inside the border now. A structure lookup, so it can take a moment
 - `adopt` - adopt a village where you are standing, for a spot the search missed
 
-Villages are **adopted, not built**. RuinRun constructs them because superflat has none; here they
-generate naturally, so the plugin finds real ones inside the border, names them and presses a
-villager into service as questgiver. Discovery runs automatically when a tier opens, which is what
+Villages are **adopted, not built**. The world already generates them, so the plugin finds real ones
+inside the border, names them and makes one villager the questgiver. Discovery runs automatically when a tier opens, which is what
 makes expansion worth something beyond a bigger ring.
 
 A questgiver is claimed lazily, when a player is actually nearby - a villager only exists once its
@@ -365,11 +363,8 @@ tier that is already filling - its requirement was locked when it started. That 
 
 Flagged so nobody goes looking:
 
-- **Village raids** are not ported. Villages and quests are in, but adopted rather than built -
-  see `/chunkbound villages` above.
-- **The late-game chaos shop is cut on purpose**, not deferred. The conditionally hidden late
-  category is kept as The Frontier, but the targeted-griefing purchases are gone - spending a
-  hoarded balance *on another player* fights the premise of an event where the whole scoreboard is
-  one shared bar.
-- **Purchased border expansion is gone on purpose.** The tier pipeline is the game; an entry that
-  buys past it is a bypass, not a shortcut.
+- **No village raids.** Villages have quests, but the plugin never stages an attack on one.
+- **Nothing in the shop targets another player.** The whole scoreboard is one shared bar, so spending
+  points to make trouble for someone else would work against the event.
+- **You cannot buy border expansion.** Opening tiers together is the game. If one large balance could
+  skip a tier, nobody else would have a reason to help.

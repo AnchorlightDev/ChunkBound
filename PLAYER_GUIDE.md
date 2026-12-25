@@ -40,6 +40,7 @@ If you would rather not walk back:
 ```
 /contribute            what this tier wants, and how far along it is
 /contribute all        hand in everything useful from your inventory
+/contribute hand       hand in the stack you are holding
 /contribute oak_log    hand in a specific material
 /contribute oak_log 64 hand in a specific amount
 ```
@@ -161,7 +162,7 @@ Points are yours, personally. You earn them from:
 
 Spend them on:
 
-**`/crate <tier>`** - Common, Reinforced, or Vault. Vault Crates are expensive on purpose; they are
+**`/crate <tier>`** - `common` (Common), `mid` (Reinforced) or `rare` (Vault). Vault Crates are expensive on purpose; they are
 the thing worth banking for, and they are where Border Shards come from.
 
 **`/shop`** - the deterministic option. Supplies, crates, shards when one is wanted, and a supply
@@ -261,11 +262,12 @@ Filling the frames is also a community goal, so it pays.
 |---|---|
 | `/contribute` | What this tier wants and how far along it is |
 | `/contribute all` | Hand in everything useful you are carrying |
+| `/contribute hand` | Hand in the stack you are holding |
 | `/contribute <item> [n]` | Hand in a specific material |
 | `/contribute shard` | Hand over a Border Shard |
-| `/points` | Your balance, deaths, and total contributed |
+| `/points` | Your balance, rank, deaths, and total contributed |
 | `/shop` | Spend points |
-| `/crate [tier]` | Buy and open a crate |
+| `/crate [tier]` | List the crates, or buy and open one: `common`, `mid` or `rare` |
 | `/challenges` | Community goals, solo challenges, anything running now |
 
 ---

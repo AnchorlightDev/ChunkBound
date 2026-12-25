@@ -9,26 +9,29 @@ Written for: whoever is putting ChunkBound on a server.
 
 | | |
 |---|---|
-| Server | Paper **26.2** (what CFC runs) |
-| Java to run | **21+** |
+| Server | Paper **26.2** |
+| Java to run | **25**, because Paper 26.2 needs it |
 | JDK to build | **25** |
 | Plugin jar | `target/ChunkBound-1.0.1.jar` (~1.1 MB, shaded) |
 
 ## Building
 
-StoneLib is a local Maven dependency, not published anywhere this build can reach, so it has to be
-installed before ChunkBound will resolve.
+ChunkBound uses [StoneLib](https://github.com/AnchorlightDev/StoneLib), our shared plugin library.
+Maven looks for it in your local repository (`~/.m2`), so install it there first.
 
 ```bash
+git clone --branch v2.3.0 https://github.com/AnchorlightDev/StoneLib.git
 cd StoneLib
 mvn install                    # installs 2.3.0 into ~/.m2
 
-cd ../ChunkBound
+cd ..
+git clone https://github.com/AnchorlightDev/ChunkBound.git
+cd ChunkBound
 mvn package                    # -> target/ChunkBound-1.0.1.jar
 ```
 
-Both build with JDK 25 and both **emit Java 21 bytecode**, so the jars load on a Java 21
-server. `mvn -o` works once the dependencies are cached.
+Both need JDK 25 to build, because the Paper 26.2 API is itself compiled for Java 25. The jars they
+produce are Java 21 bytecode. `mvn -o` (offline) works once the dependencies are cached.
 
 ### If the shade step fails
 
@@ -37,8 +40,8 @@ The pom pins ASM 9.9.1 into the plugin for this reason. Expect to raise it again
 
 ## Deploying
 
-**By hand.** There is no CI in this fleet - no repo has workflows, and the only automation in the
-shared `.github` folder is leftover hooks from a Copilot Java-upgrade run.
+Copy the jar in by hand. Use the one from the
+[releases page](https://github.com/AnchorlightDev/ChunkBound/releases), or the one you just built.
 
 ```bash
 # stop the server first: the plugin writes its state files on disable,
@@ -59,7 +62,8 @@ every phase boundary wrong with nothing downstream able to tell.
 2. **Look at a one-chunk border in game.** `border.yml` defaults to 16 (one chunk). Below about 48
    the vanilla border overlay renders poorly. The plugin warns rather than clamping, on purpose -
    so look at it before you open. If it reads as broken rather than dramatic, raise
-   `minimum_diameter` and `starting_diameter` to 48.
+   `minimum_diameter` and `starting_diameter` to 48, and give the first tier in `tiers.yml` a bigger
+   `diameter` than its default of 48 so finishing it still moves the border.
 3. **Decide the tier curve.** `tiers.yml` → `requirement_multiplier`. Use `0.10` for a test event
    so the first three tiers cycle in ~10 minutes; the costed curve is `1.0`.
 4. **Check the kit is on.** `config.yml` → `starting_kit`. Without it, a treeless starting chunk
@@ -121,18 +125,3 @@ Run these before handing the server over.
 4. **Portal fallback**, both branches, and confirm a restart does not place a second room.
 5. **Shard valve.** Reach a shard tier, leave it, and confirm the valve trips and is logged. Lower
    `shard_valve.after_seconds` to test it quickly.
-6. **RuinRun still builds.** `cd ../RuinRun && mvn package`. It stays pinned to StoneLib 1.3 and is
-   not touched by any of this.
-
-## A note on StoneLib versions
-
-RuinRun uses StoneLib **1.3** (`dev.anchorlight.StoneLib`). ChunkBound uses **2.3.0**
-(`dev.anchorlight.stonelib`). The package was renamed at 1.4, so the two lineages still cannot
-meet - but note the *bytecode* barrier is gone: 1.4 through 2.2.0 emitted Java 25, and 2.2.1 went
-back to Java 21. Only the package rename separates them now, which is an import change rather than
-a platform one.
-
-That is fine, and it is deliberate: RuinRun is frozen on 1.3 and keeps building untouched, which is
-what makes "bump the shared library without breaking the other plugin" true here. **Do not try to
-move RuinRun onto 2.x as part of a ChunkBound change** - that is a separate piece of work with its
-own testing.
