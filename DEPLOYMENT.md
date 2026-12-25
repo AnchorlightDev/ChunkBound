@@ -1,6 +1,9 @@
 # Deployment
 
-Written for: whoever is running the ChunkBound test event.
+Written for: whoever is putting ChunkBound on a server.
+
+> **This project is archived.** 1.0.1 is the final release. There will be no further updates, fixes or
+> support. The code stays here to read, build or fork.
 
 ## Target
 
@@ -9,7 +12,7 @@ Written for: whoever is running the ChunkBound test event.
 | Server | Paper **26.2** (what CFC runs) |
 | Java to run | **21+** |
 | JDK to build | **25** |
-| Plugin jar | `target/ChunkBound-1.0.0.jar` (~890 KB, shaded) |
+| Plugin jar | `target/ChunkBound-1.0.1.jar` (~1.1 MB, shaded) |
 
 ## Building
 
@@ -18,10 +21,10 @@ installed before ChunkBound will resolve.
 
 ```bash
 cd StoneLib
-mvn install                    # installs 2.2.1 into ~/.m2
+mvn install                    # installs 2.3.0 into ~/.m2
 
 cd ../ChunkBound
-mvn package                    # -> target/ChunkBound-1.0.0.jar
+mvn package                    # -> target/ChunkBound-1.0.1.jar
 ```
 
 Both build with JDK 25 and both **emit Java 21 bytecode**, so the jars load on a Java 21
@@ -34,19 +37,19 @@ The pom pins ASM 9.9.1 into the plugin for this reason. Expect to raise it again
 
 ## Deploying
 
-**By hand.** There is no CI in this fleet — no repo has workflows, and the only automation in the
+**By hand.** There is no CI in this fleet - no repo has workflows, and the only automation in the
 shared `.github` folder is leftover hooks from a Copilot Java-upgrade run.
 
 ```bash
 # stop the server first: the plugin writes its state files on disable,
 # and copying over a running jar loses whatever it was about to save
-cp target/ChunkBound-1.0.0.jar /path/to/server/plugins/
+cp target/ChunkBound-1.0.1.jar /path/to/server/plugins/
 ```
 
 Then start the server and **read the startup block**. It prints the config summary, the parsed
 schedule window, the current phase, the border diameter, which dimensions have been reached and
 which End route was chosen. If the schedule could not be parsed it says so in a box of `SEVERE`
-lines — that is the one thing worth checking every single deploy, because an invented window makes
+lines - that is the one thing worth checking every single deploy, because an invented window makes
 every phase boundary wrong with nothing downstream able to tell.
 
 ## Before the first real event
@@ -54,15 +57,15 @@ every phase boundary wrong with nothing downstream able to tell.
 1. **Set the schedule.** `config.yml` → `schedule.start` / `schedule.end`, ISO-8601 with an offset.
    Verify with `/chunkbound schedule`.
 2. **Look at a one-chunk border in game.** `border.yml` defaults to 16 (one chunk). Below about 48
-   the vanilla border overlay renders poorly. The plugin warns rather than clamping, on purpose —
-   but nobody has looked at it yet. If it reads as broken rather than dramatic, raise
+   the vanilla border overlay renders poorly. The plugin warns rather than clamping, on purpose -
+   so look at it before you open. If it reads as broken rather than dramatic, raise
    `minimum_diameter` and `starting_diameter` to 48.
 3. **Decide the tier curve.** `tiers.yml` → `requirement_multiplier`. Use `0.10` for a test event
    so the first three tiers cycle in ~10 minutes; the costed curve is `1.0`.
 4. **Check the kit is on.** `config.yml` → `starting_kit`. Without it, a treeless starting chunk
    means no pickaxe and the first tier can never be filled.
-5. **Check the End route.** `/chunkbound portal info`. The stronghold search runs once on first
-   live start and can hang the server for a few seconds.
+5. **Check the End route.** `/chunkbound portal info`. The stronghold search runs once, when
+   the event opens, and can hang the server for a few seconds.
 
 ## State files
 
@@ -82,6 +85,9 @@ state files by hand also works but leaves the border wherever it was in `level.d
 
 ## Already verified on a real server
 
+**This was 1.0.0.** The 1.0.1 fixes are covered by automated tests only and have not been run on a
+live server, so go through the acceptance checks below before using it for an event.
+
 The following were run end to end against **Paper 26.2 build 124** on a fresh normal world, over
 three boots, with zero exceptions:
 
@@ -90,11 +96,11 @@ three boots, with zero exceptions:
 | Plugin enable, all 9 configs | clean |
 | Hub + contribution post placed, world spawn set | clean |
 | Portal room placed and validated, 12 frames | clean |
-| Tier 0 `BOSS` — fill, boss spawns, kill, border opens | **48 blocks**, confirmed with `worldborder get` |
-| Tier 1 `CHALLENGE` — fill, challenge starts, opens | **80 blocks** |
-| Tier 2 `SHARD` — fill, reaches `SHARD_AWAITED` | reached |
+| Tier 0 `BOSS` - fill, boss spawns, kill, border opens | **48 blocks**, confirmed with `worldborder get` |
+| Tier 1 `CHALLENGE` - fill, challenge starts, opens | **80 blocks** |
+| Tier 2 `SHARD` - fill, reaches `SHARD_AWAITED` | reached |
 | `schedule simulate` 0.0 → 0.99 | all five phases, correct boundaries |
-| Restart mid-run | 2 opened tiers, `SHARD_AWAITED`, portal decision and hub all restored — and the shard wait timer **continued across the restart** |
+| Restart mid-run | 2 opened tiers, `SHARD_AWAITED`, portal decision and hub all restored - and the shard wait timer **continued across the restart** |
 | World events | supply drop placed; second event correctly refused while one ran; tracked blocks restored on disable |
 | Endgame collapse | contracts correctly (see note below) |
 
@@ -105,7 +111,7 @@ right-clicking a questgiver, and how the one-chunk border looks.
 
 Run these before handing the server over.
 
-1. **Full loop, three times** — contribute, stage one fills, stage two fires, border expands. Once
+1. **Full loop, three times** - contribute, stage one fills, stage two fires, border expands. Once
    each for `BOSS`, `CHALLENGE` and `SHARD`. `/chunkbound tier fill` completes stage one exactly as
    players would, so each variant can be reached quickly.
 2. **Restart mid-run.** Contribute part of a tier, stop the server, start it again. Banked units,
@@ -120,13 +126,13 @@ Run these before handing the server over.
 
 ## A note on StoneLib versions
 
-RuinRun uses StoneLib **1.3** (`dev.anchorlight.StoneLib`). ChunkBound uses **2.2.1**
+RuinRun uses StoneLib **1.3** (`dev.anchorlight.StoneLib`). ChunkBound uses **2.3.0**
 (`dev.anchorlight.stonelib`). The package was renamed at 1.4, so the two lineages still cannot
-meet — but note the *bytecode* barrier is gone: 1.4 through 2.2.0 emitted Java 25, and 2.2.1 drops
+meet - but note the *bytecode* barrier is gone: 1.4 through 2.2.0 emitted Java 25, and 2.2.1 went
 back to Java 21. Only the package rename separates them now, which is an import change rather than
 a platform one.
 
 That is fine, and it is deliberate: RuinRun is frozen on 1.3 and keeps building untouched, which is
 what makes "bump the shared library without breaking the other plugin" true here. **Do not try to
-move RuinRun onto 2.x as part of a ChunkBound change** — that is a separate piece of work with its
+move RuinRun onto 2.x as part of a ChunkBound change** - that is a separate piece of work with its
 own testing.

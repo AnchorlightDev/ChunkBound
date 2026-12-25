@@ -1,8 +1,11 @@
-# ChunkBound — Admin Guide
+# ChunkBound - Admin Guide
 
 Written for: whoever is hosting the event and has the console open.
 
 For install and build steps see [DEPLOYMENT.md](DEPLOYMENT.md). This is about running it.
+
+> **This project is archived.** 1.0.1 is the final release. There will be no further updates, fixes or
+> support. The code stays here to read, build or fork.
 
 ---
 
@@ -20,7 +23,7 @@ really a question about which of the two stages the server is in.
                                      SHARD     hand one over
 ```
 
-**Stage two never starts until stage one is full.** Filling the bar does *not* move the border —
+**Stage two never starts until stage one is full.** Filling the bar does *not* move the border -
 it summons whatever that tier's stage two is. The border moves when stage two resolves.
 
 Which variant a tier uses is fixed in `tiers.yml`, not random. `/chunkbound status` prints every
@@ -62,13 +65,13 @@ the end do not. A three-week event has a week-long grace period but still a one-
 
 ### 2.2 Look at the one-chunk border
 
-`border.yml` ships with `starting_diameter: 16` — one chunk, which is the premise of the event.
+`border.yml` ships with `starting_diameter: 16` - one chunk, which is the premise of the event.
 
 Below about 48 the vanilla border overlay renders poorly. RuinRun hard-clamps to 48 for exactly
 this reason; ChunkBound refuses to clamp silently, because that would make the plugin lie about its
 own headline mechanic. It warns in console instead.
 
-**Nobody has looked at this in game yet.** Go and look. If it reads as broken rather than dramatic:
+**Look at it in game before you open.** If it reads as broken rather than dramatic:
 
 ```yaml
 minimum_diameter: 48
@@ -82,7 +85,7 @@ starting_diameter: 48
 | Value | Use |
 |---|---|
 | `1.0` | The costed curve (~8.6 h of gathering over 3 days) |
-| `0.10` | **A test event** — the first three tiers inside ~10 minutes |
+| `0.10` | **A test event** - the first three tiers inside ~10 minutes |
 
 **Recommended for the first test: `0.10`.** Cycling the full loop three times to prove all three
 stage-two variants work matters far more than proving grind length, and a one-hour test cannot tell
@@ -90,7 +93,7 @@ you anything useful about grind length anyway.
 
 This one number scales every material amount in every tier. Use it instead of editing forty numbers.
 
-### 2.4 Prices and the curve — costed, not guessed
+### 2.4 Prices and the curve - costed, not guessed
 
 Both are now derived rather than placeheld, and the working is written into the config files so you
 can re-derive rather than poke:
@@ -101,14 +104,14 @@ can re-derive rather than poke:
 - **`shop.yml`** carries the earn model. An engaged player takes home roughly **1,100 points** over
   three days, and every price is a stated share of that.
 
-The dimension split is measured by **time, not unit count** — one netherrack is 40/min and one
+The dimension split is measured by **time, not unit count** - one netherrack is 40/min and one
 diamond is 0.3/min, so unit share badly overstates how much Nether work a tier really is. By time
 it runs 100% Overworld for the first three tiers, easing to 70%/68% at the end.
 
 It is still a model, and a model meets reality at the test event. Use `requirement_multiplier`
 rather than editing forty numbers.
 
-### 2.4a The one-chunk softlock — do not disable the starting kit
+### 2.4a The one-chunk softlock - do not disable the starting kit
 
 The event opens inside a single chunk, and a 16x16 chunk can contain **no trees**. On a normal
 world that is not an inconvenience, it is a hard stop:
@@ -131,12 +134,12 @@ Two things handle this, and both matter:
 
 `/chunkbound portal info`.
 
-On the first live start the plugin searches for the nearest stronghold and compares it against the
+When the event opens, or on the first start after it has, the plugin searches for the nearest stronghold and compares it against the
 **final** border radius. If one qualifies it adopts it; otherwise it builds a portal room. The
 console says which branch it took.
 
-- The search is a main-thread structure lookup. In practice it returned in **10 ms** on a fresh
-  world, not the seconds feared - it only considers structures within the final border radius.
+- The search is a main-thread structure lookup, and it only covers the final border radius. In practice it returned in **10 ms** on a fresh
+  world, not the seconds feared.
 - **In practice the placed room is what you will get.** The search is capped at the final border
   radius, which the shipped ladder puts at 720 blocks, and strongholds generate well beyond that.
   On the test seed neither ChunkBound nor vanilla `/locate` found one. The stronghold branch is
@@ -155,8 +158,14 @@ and run `/chunkbound post set`. Players cannot break it.
 
 ### 2.7 Final checks before opening
 
-- `/chunkbound status` — phase, border, tier states, dimensions reached, End route
-- `/chunkbound schedule` — window parsed, next boundary sensible
+- `/chunkbound status` - phase, border, tier states, dimensions reached, End route
+- `/chunkbound schedule` - window parsed, next boundary sensible
+
+### 2.8 End materials
+
+A tier only asks for End materials if somebody has already entered the End when that tier starts.
+The last two tiers list them. If nobody has been through by then, those tiers drop the End share and
+ask for the rest.
 
 ---
 
@@ -167,14 +176,14 @@ and run `/chunkbound post set`. Players cannot break it.
 | Stretch | What is happening |
 |---|---|
 | `p` 0 → 0.333 | Opening. Deaths are free. Early tiers are pure Overworld and should fall fast |
-| `p` 0.333 | Death penalty arms — announced |
+| `p` 0.333 | Death penalty arms - announced |
 | `p` 0.333 → 0.833 | The long middle. Nether should be open by now; tiers get mixed |
-| `p` 0.833 | The Frontier shop opens — announced |
+| `p` 0.833 | The Frontier shop opens - announced |
 | last hour | Countdown, then the border starts closing |
 
 ### Pacing rules
 
-- **Do not force a tier just because it is slow.** Slow is the game. Force it when it is *stuck* —
+- **Do not force a tier just because it is slow.** Slow is the game. Force it when it is *stuck* -
   nobody online can supply what it wants, or a stage two has genuinely broken.
 - **Watch the shard valve.** If it trips on every shard tier, the shard economy is too tight. That
   is a config problem, not a player problem. Raise `shard_chance` in `crates.yml` or lower
@@ -206,18 +215,18 @@ the collapse without waiting.
 but can never actually end the event.
 
 ### `/chunkbound tier <list | info | force <n> | fill>`
-- `list` — every tier and its state
-- `info` — the current tier in detail, including every outstanding material
-- `fill` — **completes stage one exactly as players would**, so stage two fires normally. This is
+- `list` - every tier and its state
+- `info` - the current tier in detail, including every outstanding material
+- `fill` - **completes stage one exactly as players would**, so stage two fires normally. This is
   the command you want for testing the three variants
-- `force <n>` — opens a tier outright, killing any live gate boss. Broadcasts as if it were earned;
+- `force <n>` - opens a tier outright, killing any live gate boss. Broadcasts as if it were earned;
   players cannot tell. The console says it was forced
 
 ### `/chunkbound portal <info | decide | place | reset>`
-- `info` — the route and a validation report to console
-- `decide` — make the decision now (slow, see 2.5)
-- `place` — rebuild a placed room at the decided coordinate. Preserves eyes already inserted
-- `reset` — clear the decision. **The next decide will search again and can place a second room.**
+- `info` - the route and a validation report to console
+- `decide` - make the decision now (slow, see 2.5)
+- `place` - rebuild a placed room at the decided coordinate. Preserves eyes already inserted
+- `reset` - clear the decision. **The next decide will search again and can place a second room.**
   Be sure
 
 ### `/chunkbound shard <give [player] | valve>`
@@ -228,38 +237,47 @@ long a shard tier has been waiting and whether the valve has tripped.
 `set` uses the block you are looking at.
 
 ### `/chunkbound boss <list | spawn <id> | kill>`
-`kill` prefers the gate boss and resolves it exactly as a real kill would — payout and broadcast
+`kill` prefers the gate boss and resolves it exactly as a real kill would - payout and broadcast
 included.
 
 ### `/chunkbound event <list | trigger <id>>`
-`blood_moon`, `mob_wave`, `supply_drop`, `meteor`.
+`blood_moon`, `mob_wave`, `supply_drop`, `meteor`, `nether_breach`, `fog`, `spawner_tower`,
+`reflection`.
 
 ### `/chunkbound villages [discover | adopt]`
-- no argument — every adopted village, its questgiver and whether a quest is open
-- `discover` — search inside the border now. A structure lookup, so it can take a moment
-- `adopt` — adopt a village where you are standing, for a spot the search missed
+- no argument - every adopted village, its questgiver and whether a quest is open
+- `discover` - search inside the border now. A structure lookup, so it can take a moment
+- `adopt` - adopt a village where you are standing, for a spot the search missed
 
 Villages are **adopted, not built**. RuinRun constructs them because superflat has none; here they
 generate naturally, so the plugin finds real ones inside the border, names them and presses a
 villager into service as questgiver. Discovery runs automatically when a tier opens, which is what
 makes expansion worth something beyond a bigger ring.
 
-A questgiver is claimed lazily, when a player is actually nearby — a villager only exists once its
+A questgiver is claimed lazily, when a player is actually nearby - a villager only exists once its
 chunk is loaded, so a village adopted from a structure lookup has no giver until somebody visits.
 If the giver dies, the next visitor promotes a replacement.
 
 Quest rewards include a small **Border Shard** chance (`villages.yml` → `reward.shard_chance`).
 That is a third shard source beside crates and the shop, and it is the one players can go and *do*
-something about — worth raising if the shard valve keeps tripping.
+something about - worth raising if the shard valve keeps tripping.
+
+### `/chunkbound border <info | reapply | set <diameter> [seconds]>`
+- `info` - the current diameter and whether it is moving
+- `reapply` - put the border back to what the opened tiers entitle. During the final collapse this
+  undoes the collapse
+- `set` - override it by hand, optionally over a number of seconds
 
 ### `/chunkbound points <give|set> <player> <amount>`
 
 ### `/chunkbound reload`
-Reloads config. Does **not** touch persisted state. Also clears any active schedule simulation.
+Reloads config. Does **not** touch persisted state. Also clears any active schedule simulation and
+stops whatever world event is running.
 
 ### `/chunkbound reset confirm`
-Wipes points, contributions, gate state, shop stock, dimensions, the portal decision and the hub,
-and restarts the ladder from tier 0. Separate permission (`chunkbound.reset`) because it is
+Stops any live boss, timed challenge or world event, then wipes points, contributions, gate state,
+shop stock, dimensions, villages, the portal decision and the hub, and restarts the ladder from
+tier 0. Separate permission (`chunkbound.reset`) because it is
 destructive. Restart afterwards to rebuild the hub.
 
 ---
@@ -270,11 +288,11 @@ destructive. Restart afterwards to rebuild the hub.
 
 `/chunkbound status` and read the current tier's state.
 
-- `FILLING` — working as intended. `/chunkbound tier info` shows exactly what is outstanding.
-- `BOSS_LIVE` — the boss is alive. Players' action bars show distance and direction. If the boss
+- `FILLING` - working as intended. `/chunkbound tier info` shows exactly what is outstanding.
+- `BOSS_LIVE` - the boss is alive. Players' action bars show distance and direction. If the boss
   entity has genuinely vanished, `/chunkbound tier force <n>`.
-- `CHALLENGE_LIVE` — check `/challenges`. A failed timed challenge restarts itself.
-- `SHARD_AWAITED` — nobody has handed a shard over. Check `/chunkbound shard valve`. Either wait
+- `CHALLENGE_LIVE` - check `/challenges`. A failed timed challenge restarts itself.
+- `SHARD_AWAITED` - nobody has handed a shard over. Check `/chunkbound shard valve`. Either wait
   for the valve, or `/chunkbound shard give <player>`.
 
 ### Stage one completed but nothing happened
@@ -287,25 +305,25 @@ Fix `tiers.yml`.
 
 The requirement is locked when the tier starts, using only dimensions the server had reached at
 that moment. If it is asking for netherrack, a portal had been lit. If it is asking for something
-genuinely unobtainable, that is a `tiers.yml` error — `/chunkbound tier force <n>` and fix the
+genuinely unobtainable, that is a `tiers.yml` error - `/chunkbound tier force <n>` and fix the
 config.
 
 ### "Tier locked to an EMPTY requirement"
 
-Every material that tier asks for is in a dimension nobody has reached. It will complete on the
-next contribution attempt. Fix the tier to have an Overworld section.
+Every material that tier asks for is in a dimension nobody has reached. Stage one is skipped and
+the tier goes straight to its stage two. Fix the tier to have an Overworld section.
 
 ### A tier is only X% Overworld
 
 A startup warning. Most players are in the Overworld, so a tier weighted away from it stalls for
-everyone who has not been through a portal. Aim for 60–70%.
+everyone who has not been through a portal. Aim for 60-70%.
 
 ### The schedule is wrong / phases fire at odd times
 
 `/chunkbound schedule`. If it says the window is invalid, the plugin invented one. Fix
 `schedule.start` / `schedule.end` and `/chunkbound reload`.
 
-Also check nobody left a simulation running — `status` flags it in red.
+Also check nobody left a simulation running - `status` flags it in red.
 
 ### A bossbar is stuck on screen
 
@@ -321,7 +339,7 @@ active event; the console line `World event: <id>` is the record. A stuck event 
 
 ### Supply drops / meteors are not appearing
 
-They skip rather than force placement when no standable ground can be found — normal on a
+They skip rather than force placement when no standable ground can be found - normal on a
 mostly-ocean ring, and logged. If it is every time, the border may be over water; raise
 `placement_attempts` or lower `min_distance_from_hub` in `events.yml`.
 
@@ -329,13 +347,15 @@ mostly-ocean ring, and logged. If it is every time, the border may be over water
 
 ## 6. Mid-event operations
 
-**Restarting is safe.** State is written on disable and on every meaningful change. On boot the
+**Restarting is safe.** State is written on disable, on every meaningful change and on a short
+timer. A crash loses at most a few seconds of contributions, and up to `autosave_seconds` (five
+minutes by default) of point balances. On boot the
 plugin fast-forwards silently: the border is restored to what the opened tiers entitle players to,
 an owed gate boss is respawned, a gate challenge is re-bound (and a timed one restarted), and no
-announcements are replayed.
+announcements are replayed. A restart during the final collapse carries on closing.
 
 **Config changes** need `/chunkbound reload`. Changes to a tier's requirement do **not** affect a
-tier that is already filling — its requirement was locked when it started. That is deliberate.
+tier that is already filling - its requirement was locked when it started. That is deliberate.
 
 **Do not edit state files on a running server.** They are rewritten on autosave and on disable.
 
@@ -346,9 +366,9 @@ tier that is already filling — its requirement was locked when it started. Tha
 Flagged so nobody goes looking:
 
 - **Village raids** are not ported. Villages and quests are in, but adopted rather than built -
-  see below.
+  see `/chunkbound villages` above.
 - **The late-game chaos shop is cut on purpose**, not deferred. The conditionally hidden late
-  category is kept as The Frontier, but the targeted-griefing purchases are gone — spending a
+  category is kept as The Frontier, but the targeted-griefing purchases are gone - spending a
   hoarded balance *on another player* fights the premise of an event where the whole scoreboard is
   one shared bar.
 - **Purchased border expansion is gone on purpose.** The tier pipeline is the game; an entry that
