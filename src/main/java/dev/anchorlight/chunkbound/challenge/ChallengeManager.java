@@ -651,8 +651,9 @@ public final class ChallengeManager {
             boolean success = switch (running.definition.type()) {
                 case NO_DEATHS -> !running.failed;
                 case MOB_KILLS, BLOCKS_PLACED, KILL_WITH_WOODEN_SWORD ->
-                        running.counter >= effectiveTarget(running.definition)
-                                || !running.qualified.isEmpty();
+                        // Normally won the moment the target is met. Checked again here because
+                        // a scaled target can drop after the last kill or block.
+                        running.counter >= effectiveTarget(running.definition);
                 default -> false;
             };
             finishTimed(running.definition, success);

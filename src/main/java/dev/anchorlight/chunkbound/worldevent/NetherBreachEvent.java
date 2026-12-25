@@ -1,7 +1,6 @@
 package dev.anchorlight.chunkbound.worldevent;
 
 import dev.anchorlight.chunkbound.ChunkBoundPlugin;
-import dev.anchorlight.stonelib.loot.LootTable;
 import dev.anchorlight.stonelib.message.MiniMessages;
 import dev.anchorlight.stonelib.sound.Sounds;
 import net.kyori.adventure.bossbar.BossBar;
@@ -22,7 +21,6 @@ import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Random;
 
 /**
@@ -132,14 +130,11 @@ public final class NetherBreachEvent extends WorldEvent {
         int cap = Math.max(floor, config().getInt("mobs_max", 14));
         int count = Math.clamp((long) perPlayer * plugin.population().peak(), floor, cap);
 
-        LootTable mix = LootTable.fromSection(config(), "mobs", plugin.getLogger());
+        MobMix mix = MobMix.from(config().getMapList("mobs"), plugin.getLogger());
         double spread = config().getDouble("spawn_spread", 3.0);
         int spawned = 0;
         for (int i = 0; i < count; i++) {
-            EntityType type = pickType(mix);
-            if (type == null) {
-                continue;
-            }
+            EntityType type = mix.pick(random, EntityType.ZOMBIFIED_PIGLIN);
             Location at = portal.clone().add(
                     (random.nextDouble() - 0.5) * spread * 2,
                     0,
@@ -158,26 +153,6 @@ public final class NetherBreachEvent extends WorldEvent {
         }
         plugin.getLogger().info("Nether breach wave " + wavesSpawned + "/" + waves + ": "
                 + spawned + " mob(s).");
-    }
-
-    /**
-     * The mob mix, as a weighted table.
-     *
-     * <p>StoneLib's {@link LootTable} rather than a picker written here - it is already a weighted
-     * table keyed by a Material-shaped name, and an entity type reads out of the same config shape
-     * every other weighted list in this plugin uses.
-     */
-    private EntityType pickType(LootTable mix) {
-        if (mix.isEmpty()) {
-            return EntityType.ZOMBIFIED_PIGLIN;
-        }
-        String name = mix.pick().material().name();
-        try {
-            return EntityType.valueOf(name.toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException ex) {
-            plugin.getLogger().warning("Nether breach: '" + name + "' is not an entity type.");
-            return null;
-        }
     }
 
     /** Spawns one mob and applies everything that stops vanilla undoing the premise. */

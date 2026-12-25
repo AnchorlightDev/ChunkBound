@@ -40,12 +40,17 @@ public final class SupplyDropEvent extends WorldEvent {
         super(plugin, "supply_drop");
     }
 
-    /** Drops at a specific place, for a shop purchase. */
+    /**
+     * Drops at a specific place, for a shop purchase.
+     *
+     * @return true only when a crate really landed. The shop refunds the buyer on false.
+     */
     public boolean dropAt(Location requested, String source) {
         this.buyer = source;
-        boolean ok = start(requested);
+        boolean started = start(requested);
         this.buyer = null;
-        return ok;
+        // A drop with nowhere to land stops itself, and start() still returns true for that.
+        return started && running();
     }
 
     @Override

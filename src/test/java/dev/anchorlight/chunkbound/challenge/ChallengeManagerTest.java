@@ -20,6 +20,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -399,6 +400,47 @@ class ChallengeManagerTest {
     private boolean sprinting() {
         return challenges.active().stream()
                 .anyMatch(running -> running.definition().id().equals("sprint"));
+    }
+
+    /**
+     * Moves the running challenge's deadline into the past, then runs its timer step by hand:
+     * MockBukkit cannot shut down cleanly after a repeating task cancels itself.
+     */
+    private void runOutTheClock() throws ReflectiveOperationException {
+        var end = ChallengeManager.ActiveTimed.class.getDeclaredField("endMillis");
+        end.setAccessible(true);
+        var running = challenges.active().iterator().next();
+        end.set(running, System.currentTimeMillis() - 1000);
+        var tick = ChallengeManager.class.getDeclaredMethod(
+                "tickTimed", ChallengeManager.ActiveTimed.class);
+        tick.setAccessible(true);
+        tick.invoke(challenges, running);
+    }
+
+    @Test
+    void runningOutOfTimeShortOfTheTargetDoesNotOpenTheTier() throws ReflectiveOperationException {
+        challenges.startGateChallenge("sprint", 1);
+        challenges.progressTimed(ChallengeDefs.TimedType.MOB_KILLS,
+                server.getPlayer(0), 1);
+
+        runOutTheClock();
+
+        assertFalse(sprinting(), "the window is over");
+        verify(gates, never()).onGateChallengeComplete(anyInt());
+        verify(points, never()).add(any(), anyInt());
+
+        server.getScheduler().performTicks(20L * 60);
+        assertTrue(sprinting(), "the gate gives everyone another go");
+    }
+
+    @Test
+    void reachingTheTimedTargetOpensTheTier() {
+        challenges.startGateChallenge("sprint", 1);
+
+        challenges.progressTimed(ChallengeDefs.TimedType.MOB_KILLS,
+                server.getPlayer(0), 10);
+
+        verify(gates).onGateChallengeComplete(1);
     }
 
     @Test

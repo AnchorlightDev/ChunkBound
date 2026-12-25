@@ -10,6 +10,8 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.SlimeSplitEvent;
+import org.bukkit.persistence.PersistentDataType;
 
 /**
  * The hooks the world events need from ordinary play: breaking the tower spawner, and the rules
@@ -58,6 +60,20 @@ public final class WorldEventListener implements Listener {
         ReflectionEvent reflection = plugin.worldEvents().reflection();
         if (reflection.ownerOf(event.getEntity()) != null) {
             reflection.onReflectionKilled(event.getEntity(), event.getEntity().getKiller());
+        }
+    }
+
+    /**
+     * Stops an event's magma cubes splitting when they die.
+     *
+     * <p>The small ones would not belong to the event, so they would not count towards clearing it,
+     * and since event mobs never despawn they would be left behind for good.
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onSplit(SlimeSplitEvent event) {
+        if (event.getEntity().getPersistentDataContainer()
+                .has(WorldEvent.eventKey(plugin), PersistentDataType.STRING)) {
+            event.setCancelled(true);
         }
     }
 
