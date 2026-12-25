@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.2 - 2026-12-25
+
+Three bug fixes. There is nothing to change in your config, and state files from earlier versions load
+as they are.
+
+- **Timed challenges need their full target.** Before, one kill or one placed block was enough to win
+  when time ran out, and could open a tier. A gate challenge that falls short now restarts, as the
+  guides say.
+- **Nether breaches use every mob in `events.yml`.** Before, only zombified piglins came through, so
+  breaches will now be harder. Magma cubes from a breach do not split.
+- **A bought supply drop that cannot land is refunded.** Before, the buyer lost their points and got
+  nothing.
+
 ## 1.0.1 - 2026-12-25
 
 Bug fixes only: nothing to change in your config, and state files from 1.0.0 load as they are. No new

@@ -4,7 +4,7 @@ Written for: whoever is hosting the event and has the console open.
 
 For install and build steps see [DEPLOYMENT.md](DEPLOYMENT.md). This is about running it.
 
-> **This project is supported on request.** No new work is planned after 1.0.1, but we will pick it up
+> **This project is supported on request.** No new work is planned after 1.0.2, but we will pick it up
 > again if someone asks, or if our partner decides to run the event again.
 
 ---
@@ -289,7 +289,7 @@ destructive. Restart afterwards to rebuild the hub.
 - `FILLING` - working as intended. `/chunkbound tier info` shows exactly what is outstanding.
 - `BOSS_LIVE` - the boss is alive. Players' action bars show distance and direction. If the boss
   entity has genuinely vanished, `/chunkbound tier force <n>`.
-- `CHALLENGE_LIVE` - check `/challenges`. A failed timed challenge restarts itself.
+- `CHALLENGE_LIVE` - check `/challenges`. A timed challenge that runs out before reaching its target fails, then restarts itself.
 - `SHARD_AWAITED` - nobody has handed a shard over. Check `/chunkbound shard valve`. Either wait
   for the valve, or `/chunkbound shard give <player>`.
 

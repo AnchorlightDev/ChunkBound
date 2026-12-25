@@ -38,7 +38,7 @@ It is made for a weekend event on a fresh world, but the timing stretches to fit
 
 You need a **Paper 26.2** server, which runs on **Java 25**, and a **new, normal world**.
 
-1. Download `ChunkBound-1.0.1.jar` from the
+1. Download `ChunkBound-1.0.2.jar` from the
    [releases page](https://github.com/AnchorlightDev/ChunkBound/releases) and put it in `plugins/`.
 2. Start the server once so the config files are created.
 3. In `plugins/ChunkBound/config.yml`, set `schedule.start` and `schedule.end`:
@@ -137,13 +137,13 @@ scales every material in every tier at once.
 
 ## Before you rely on it
 
-- **Version 1.0.1 has not been run on a live server yet.** It passes 315 automated tests. Version 1.0.0
+- **Version 1.0.2 has not been run on a live server yet.** It passes 323 automated tests. Version 1.0.0
   was run on a real Paper 26.2 server. Do a short rehearsal before your event. The
   [acceptance checks](DEPLOYMENT.md#acceptance-checks) list what to try.
 - **A one-chunk border can look odd.** Minecraft draws very small borders poorly. Look at it in game
   first. The [Admin Guide](ADMIN_GUIDE.md#22-look-at-the-one-chunk-border) shows how to start bigger.
 - **Only Paper 26.2 has been tested.** Older versions are not supported.
-- **Support is on request.** No new work is planned after 1.0.1, but we will pick it up again if someone
+- **Support is on request.** No new work is planned after 1.0.2, but we will pick it up again if someone
   asks, or if our partner decides to run the event again.
 
 ---
@@ -165,5 +165,5 @@ cd ChunkBound
 mvn package
 ```
 
-The finished plugin is `target/ChunkBound-1.0.1.jar`. `mvn package` also runs the tests; use `mvn test`
+The finished plugin is `target/ChunkBound-1.0.2.jar`. `mvn package` also runs the tests; use `mvn test`
 to run only those.

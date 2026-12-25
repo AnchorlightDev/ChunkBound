@@ -2,7 +2,7 @@
 
 Written for: whoever is putting ChunkBound on a server.
 
-> **This project is supported on request.** No new work is planned after 1.0.1, but we will pick it up
+> **This project is supported on request.** No new work is planned after 1.0.2, but we will pick it up
 > again if someone asks, or if our partner decides to run the event again.
 
 ## Target
@@ -12,7 +12,7 @@ Written for: whoever is putting ChunkBound on a server.
 | Server | Paper **26.2** |
 | Java to run | **25**, because Paper 26.2 needs it |
 | JDK to build | **25** |
-| Plugin jar | `target/ChunkBound-1.0.1.jar` (~1.1 MB, shaded) |
+| Plugin jar | `target/ChunkBound-1.0.2.jar` (~1.1 MB, shaded) |
 
 ## Building
 
@@ -27,7 +27,7 @@ mvn install                    # installs 2.3.0 into ~/.m2
 cd ..
 git clone https://github.com/AnchorlightDev/ChunkBound.git
 cd ChunkBound
-mvn package                    # -> target/ChunkBound-1.0.1.jar
+mvn package                    # -> target/ChunkBound-1.0.2.jar
 ```
 
 Both need JDK 25 to build, because the Paper 26.2 API is itself compiled for Java 25. The jars they
@@ -46,7 +46,7 @@ Copy the jar in by hand. Use the one from the
 ```bash
 # stop the server first: the plugin writes its state files on disable,
 # and copying over a running jar loses whatever it was about to save
-cp target/ChunkBound-1.0.1.jar /path/to/server/plugins/
+cp target/ChunkBound-1.0.2.jar /path/to/server/plugins/
 ```
 
 Then start the server and **read the startup block**. It prints the config summary, the parsed
@@ -89,7 +89,7 @@ state files by hand also works but leaves the border wherever it was in `level.d
 
 ## Already verified on a real server
 
-**This was 1.0.0.** The 1.0.1 fixes are covered by automated tests only and have not been run on a
+**This was 1.0.0.** The fixes since then are covered by automated tests only and have not been run on a
 live server, so go through the acceptance checks below before using it for an event.
 
 The following were run end to end against **Paper 26.2 build 124** on a fresh normal world, over
